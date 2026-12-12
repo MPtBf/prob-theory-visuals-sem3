@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Двумерные непрерывные величины: 9 задач</title>
+<meta name="claude:search" content="Интерактивный разбор девяти задач по двумерным непрерывным случайным величинам. Тепловые карты плотности и функции распределения, маргинальные и условные плотности, регрессия, ковариация, со слайдерами.">
+<style>
+:root{--bg:#f3f6f8;--card:#fff;--ink:#17242f;--mut:#607282;--line:#d5dee5;--a:#1769aa;--b:#e06a00;--c:#16845b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10171e;--card:#18222c;--ink:#e3ebf1;--mut:#93a5b4;--line:#2d3c49;--a:#5ab0f0;--b:#ff9d42;--c:#4fd1a0;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10171e;--card:#18222c;--ink:#e3ebf1;--mut:#93a5b4;--line:#2d3c49;--a:#5ab0f0;--b:#ff9d42;--c:#4fd1a0;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:6px 12px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--card);z-index:10}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav a{white-space:nowrap;padding:5px 10px;border-radius:6px;color:var(--mut);text-decoration:none}
+nav a.on{background:var(--a);color:var(--card);font-weight:600}
+#sl{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center;padding-top:6px}
+#sl label{display:flex;gap:6px;align-items:center;font-variant-numeric:tabular-nums}
+#sl input{width:130px;accent-color:var(--b)}
+#p{font-weight:700;color:var(--b)}
+main,#txt{max-width:1000px;margin:0 auto;padding:10px 12px}
+#txt div{border-left:3px solid var(--a);padding-left:12px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+figcaption{font-weight:600;font-size:14px}
+figcaption span{display:block;font-weight:400;white-space:pre-line}
+canvas{width:100%;height:auto;display:block}
+h2{grid-column:1/-1;margin:8px 0 0;font:600 19px Georgia,serif}
+</style>
+</head>
+<body>
+<header><nav id="nav"></nav><div id="sl"></div></header>
+<div id="txt"></div>
+<main id="m"></main>
+<script>
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v)), f3=v=>(Math.abs(v)<5e-4?0:v).toFixed(3);
+const sq=(x,y)=>x>0&&x<1&&y>0&&y<1, tri=(x,y)=>y>0&&y<x&&x<1, on=(c,v)=>c?v:0;
+const CA=4/15;
+
+/* графики */
+function heat(t,f,o={}){return{t,h:f,...o}}
+function line(t,xr,l,o={}){return{t,xr,l,...o}}
+function draw(p,T,col){
+ const c=document.createElement('canvas'),W=440,H=320,L=42,R=10,U=8,B=28,r=2;
+ c.width=W*r;c.height=H*r;const g=c.getContext('2d');g.scale(r,r);g.font='11px system-ui';
+ const [a,b]=p.xr||T.X; let [y0,y1]=p.yr||(p.h?T.Y:[0,0]);
+ if(!p.h&&!p.yr){let m=0;for(const l of p.l)for(let i=0;i<=200;i++){const v=l.f(a+(b-a)*(i+.5)/201);if(isFinite(v))m=Math.max(m,v)}y1=m*1.15||1}
+ const X=x=>L+(x-a)/(b-a)*(W-L-R), Y=y=>H-B-(y-y0)/(y1-y0)*(H-U-B);
+ const seg=(x1,v1,x2,v2,k,d)=>{g.strokeStyle=col[k];g.lineWidth=1.8;g.setLineDash(d?[5,4]:[]);g.beginPath();g.moveTo(X(x1),Y(v1));g.lineTo(X(x2),Y(v2));g.stroke()};
+ let max=0;
+ if(p.h){const N=110,V=[];for(let i=0;i<N;i++)for(let j=0;j<N;j++){const x=a+(b-a)*(i+.5)/N,y=y0+(y1-y0)*(j+.5)/N,v=p.h(x,y);V.push([i,j,x,y,v]);max=Math.max(max,Math.abs(v))}
+  for(const [i,j,x,y,v] of V){const m=p.hi&&p.hi(x,y);if(!v&&!m)continue;
+   g.fillStyle=col[m||(p.div&&v>0)?'b':'a'];g.globalAlpha=v?.1+.85*Math.abs(v)/max:.15;
+   const l=Math.round(X(a+(b-a)*i/N)),q=Math.round(X(a+(b-a)*(i+1)/N)),s=Math.round(Y(y0+(y1-y0)*(j+1)/N)),e=Math.round(Y(y0+(y1-y0)*j/N));g.fillRect(l,s,q-l,e-s)}
+  g.globalAlpha=1}
+ g.fillStyle=col.mut;
+ for(let i=0;i<=4;i++){const x=a+(b-a)*i/4,y=y0+(y1-y0)*i/4;g.textAlign='center';g.fillText(+x.toFixed(2),X(x),H-15);g.textAlign='right';g.fillText(+y.toFixed(2),L-5,Y(y)+4)}
+ g.textAlign='center';g.fillText(p.xl||'x',(L+W)/2,H-2);
+ seg(a,y0,b,y0,'mut');seg(a,y0,a,y1,'mut');
+ g.save();g.beginPath();g.rect(L,U,W-L-R,H-U-B);g.clip();
+ for(const l of p.l||[]){const n=400;
+  if(l.fill){g.fillStyle=col.b;g.globalAlpha=.3;for(let i=0;i<n;i++){const x=a+(b-a)*(i+.5)/n;if(l.fill(x)){const v=l.f(x);g.fillRect(X(a+(b-a)*i/n),Y(v),(W-L-R)/n+.3,Y(0)-Y(v))}}g.globalAlpha=1}
+  for(let i=0;i<n;i++){const u=a+(b-a)*i/n,w=a+(b-a)*(i+1)/n,v=l.f(u),z=l.f(w);if(isFinite(v)&&isFinite(z))seg(u,v,w,z,l.c||'a',l.d)}}
+ for(const v of p.vl||[])seg(v,y0,v,y1,'b',1);
+ for(const v of p.hl||[])seg(a,v,b,v,'b',1);
+ for(const [x,y,s] of p.pt||[]){g.fillStyle=col.c;g.beginPath();g.arc(X(x),Y(y),5,0,7);g.fill();g.fillStyle=col.ink;g.textAlign=x>(a+b)/2?'right':'left';g.fillText(s,X(x)+(x>(a+b)/2?-8:8),Y(y)-8)}
+ g.restore();
+ const fig=document.createElement('figure'),cap=document.createElement('figcaption');
+ cap.textContent=p.t+(p.h&&!p.div?` (макс. ${f3(max)})`:'');
+ const formula=p.product?T.product:p.formula;
+ if(formula){const text=document.createElement('span');text.textContent=formula;cap.append(text)}
+ fig.append(cap,c);return fig}
+
+/* вклад в ковариацию */
+function covMap(T,mx,my,f){let P=0,N=0;const n=300,[a,b]=T.X,[c,d]=T.Y,dA=(b-a)*(d-c)/n/n;
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){const x=a+(b-a)*(i+.5)/n,y=c+(d-c)*(j+.5)/n,v=(x-mx)*(y-my)*f(x,y);v>0?P+=v*dA:N+=v*dA}
+ return heat(`Вклад в μ: плюс ${f3(P)}, минус ${f3(N)}`,(x,y)=>(x-mx)*(y-my)*f(x,y),{
+  div:1,vl:[mx],hl:[my],formula:`(x−Eξ)(y−Eη)·f(x,y), где Eξ ≈ ${f3(mx)}, Eη ≈ ${f3(my)}.`})}
+ const marg=(fx,fy,[formulaX,formulaY],xr=[0,1],yr=[0,1])=>[
+  line('Маргинальная плотность ξ',xr,[{f:fx}],{formula:formulaX}),
+  line('Маргинальная плотность η',yr,[{f:fy,c:'c'}],{xl:'y',formula:formulaY})];
+const S=(k,n,a,b,d)=>({k,n,a,b,d});
+
+const T=[
+ {id:'t1',n:'1. Условные',X:[0,1],Y:[0,1],f:(x,y)=>on(tri(x,y),8*x*y),
+ joint:'f(x,y) = 8xy при 0 < y < x < 1; 0 иначе.',
+ product:'f_ξ(x)·f_η(y) = 4x³·4y(1−y²) = 16x³y(1−y²) при 0 < x,y < 1; 0 иначе.',
+ cdf:'F(x,y) = 2a²b²−b⁴, где a = min(1, max(0,x)), b = min(a, max(0,y)).',
+F:(x,y)=>{const a=cl(x,0,1),b=cl(y,0,a);return 2*a*a*b*b-b**4},
+q:'f(x,y) = 8xy при 0 < y < x < 1. Найти маргинальные и условные плотности и P(η < x/2 | ξ = x).',
+r:'f_ξ(x)=4x³; f_η(y)=4y(1−y²); f_η(y|x)=2y/x² при 0<y<x; f_ξ(x|y)=2x/(1−y²) при y<x<1; P(η<x/2 | ξ=x)=1/4. Произведение f_ξ·f_η ≠ f, значит, величины зависимы.',
+s:[S('u','x₀ (условие ξ=x₀)',.05,1,.7),S('w','y₀ (условие η=y₀)',0,.95,.3)],
+ v:v=>{const fx=x=>on(x>0&&x<1,4*x**3),fy=y=>on(y>0&&y<1,4*y*(1-y*y));return[
+  ...marg(fx,fy,['f_ξ(x) = 4x³ при 0 < x < 1; 0 иначе.','f_η(y) = 4y(1−y²) при 0 < y < 1; 0 иначе.']),
+  heat('Произведение маргинальных плотностей',(x,y)=>fx(x)*fy(y),{product:true}),
+  heat('Сечения совместной плотности',T[0].f,{vl:[v.u],hl:[v.w],formula:T[0].joint}),
+  line('Условная плотность η; закрашено P(η < x₀/2 | ξ=x₀) = ¼',[0,1],[{f:y=>on(y>0&&y<v.u,2*y/v.u**2),fill:y=>y<v.u/2}],
+   {xl:'y',vl:[v.u/2],formula:'f_η(y | ξ=x₀) = 2y/x₀² при 0 < y < x₀; 0 иначе.'}),
+  line('Условная плотность ξ',[0,1],[{f:x=>on(x>v.w&&x<1,2*x/(1-v.w**2)),c:'c'}],
+   {formula:'f_ξ(x | η=y₀) = 2x/(1−y₀²) при y₀ < x < 1; 0 иначе.'})]}},
+ {id:'t2',n:'2. Регрессия',X:[0,1],Y:[0,1],f:(x,y)=>on(tri(x,y),3*x),
+ joint:'f(x,y) = 3x при 0 < y < x < 1; 0 иначе.',
+ product:'f_ξ(x)·f_η(y) = 3x²·(3/2)(1−y²) = (9/2)x²(1−y²) при 0 < x,y < 1; 0 иначе.',
+ cdf:'F(x,y) = (3a²b−b³)/2, где a = min(1, max(0,x)), b = min(a, max(0,y)).',
+F:(x,y)=>{const a=cl(x,0,1),b=cl(y,0,a);return 1.5*a*a*b-.5*b**3},
+q:'f(x,y) = 3x при 0 < y < x < 1. Найти f_ξ, f_η(y|x), E(η|ξ=x) и прогноз при x = 0.5.',
+r:'f_ξ(x)=3x²; f_η(y|x)=1/x при 0<y<x; E(η|ξ=x)=x/2; прогноз при x=0.5 равен 0.25.',
+s:[S('u','x₀',.05,1,.5)],
+ v:v=>[line('Маргинальная плотность ξ',[0,1],[{f:x=>3*x*x}],{vl:[v.u],formula:'f_ξ(x) = 3x² при 0 < x < 1; 0 вне [0,1].'}),
+  line('Условная плотность η; черта отмечает среднее',[0,1],[{f:y=>on(y>0&&y<v.u,1/v.u)}],
+   {xl:'y',yr:[0,6],vl:[v.u/2],formula:'f_η(y | ξ=x₀) = 1/x₀ при 0 < y < x₀; 0 иначе.'}),
+  heat('Линия регрессии',T[1].f,{l:[{f:x=>x/2,c:'c'}],vl:[v.u],pt:[[v.u,v.u/2,'прогноз '+f3(v.u/2)]],
+   formula:'E(η | ξ=x) = x/2 при 0 < x < 1.'})]},
+ {id:'t3',n:'3. Сумма',X:[0,1],Y:[0,2],f:(x,y)=>on(x>0&&x<1&&y>0&&y<2,.5),
+ joint:'f(x,y) = f_ξ(x)·f_η(y) = ½ при 0 < x < 1 и 0 < y < 2; 0 иначе.',
+ cdf:'F(x,y) = ab/2, где a = min(1, max(0,x)), b = min(2, max(0,y)).',
+F:(x,y)=>cl(x,0,1)*cl(y,0,2)/2,
+q:'ξ ~ U(0,1) и η ~ U(0,2) независимы. Найти D(ξ+η) и P(ξ+η < 1).',
+r:'D(ξ+η)=Dξ+Dη=1/12+4/12=5/12≈0.417; P(ξ+η<1)=1/4.',
+s:[S('s','s (ξ+η<s)',0,3,1)],
+v:v=>{const s=v.s,G=t=>t<0?0:t<1?t*t/4:t<2?(2*t-1)/4:t<3?1-(3-t)**2/4:1,P=G(s),fs=t=>on(t>0&&t<3,t<1?t/2:t<2?.5:(3-t)/2);return[
+  heat(`Область ξ+η<s: P = ${f3(P)}`,T[2].f,{hi:(x,y)=>x+y<s&&T[2].f(x,y)>0,l:[{f:x=>s-x,c:'b'}],
+   formula:'Граница закраски: y = s−x, закрашена часть носителя ниже линии.'}),
+  line('Плотность суммы S=ξ+η',[0,3],[{f:fs,fill:t=>t<s}],
+   {xl:'s',vl:[s],formula:'f_S(s) = s/2 при 0 < s < 1; ½ при 1 ≤ s ≤ 2; (3−s)/2 при 2 < s < 3; 0 иначе.'}),
+  line('Функция распределения S',[0,3],[{f:G}],{xl:'s',yr:[0,1.1],pt:[[s,P,f3(P)]],
+   formula:'F_S(s) = 0 при s ≤ 0; s²/4 при 0 < s < 1; (2s−1)/4 при 1 ≤ s < 2; 1−(3−s)²/4 при 2 ≤ s < 3; 1 при s ≥ 3.'})]}},
+ {id:'t4',n:'4. Ковариация',X:[0,1],Y:[0,1],f:(x,y)=>on(x>0&&x<y&&y<1,2),
+ joint:'f(x,y) = 2 при 0 < x < y < 1; 0 иначе.',
+ product:'f_ξ(x)·f_η(y) = 2(1−x)·2y = 4y(1−x) при 0 < x,y < 1; 0 иначе.',
+ cdf:'F(x,y) = 2ab−a², где b = min(1, max(0,y)), a = min(b, max(0,x)).',
+F:(x,y)=>{const b=cl(y,0,1),a=cl(x,0,b);return 2*a*b-a*a},
+q:'f(x,y) = 2 при 0 < x < y < 1. Найти μ_ξη и объяснить знак.',
+r:'Eξ=1/3, Eη=2/3, E(ξη)=1/4, μ=1/4−2/9=1/36≈0.028 (r=0.5). Знак положительный: из-за условия η>ξ большие ξ вынуждают брать большие η, E(η|x)=(1+x)/2 растёт. Оранжевые области (отклонения одного знака) перевешивают синие.',
+ s:[],v:()=>[...marg(x=>on(x>0&&x<1,2*(1-x)),y=>on(y>0&&y<1,2*y),
+  ['f_ξ(x) = 2(1−x) при 0 < x < 1; 0 иначе.','f_η(y) = 2y при 0 < y < 1; 0 иначе.']),
+  covMap(T[3],1/3,2/3,T[3].f),
+  heat('Линия регрессии',T[3].f,{l:[{f:x=>(1+x)/2,c:'c'}],formula:'E(η | ξ=x) = (1+x)/2 при 0 < x < 1.'})]},
+ {id:'t4v',n:'4(в2). Ковариация',X:[0,1],Y:[0,1],f:(x,y)=>on(tri(x,y),6*y),
+ joint:'f(x,y) = 6y при 0 < y < x < 1; 0 иначе.',
+ product:'f_ξ(x)·f_η(y) = 3x²·6y(1−y) = 18x²y(1−y) при 0 < x,y < 1; 0 иначе.',
+ cdf:'F(x,y) = 3ab²−2b³, где a = min(1, max(0,x)), b = min(a, max(0,y)).',
+F:(x,y)=>{const a=cl(x,0,1),b=cl(y,0,a);return 3*a*b*b-2*b**3},
+q:'f(x,y) = 6y при 0 < y < x < 1. Найти μ_ξη и r_ξη.',
+r:'Eξ=3/4, Eη=1/2, E(ξη)=2/5, μ=1/40=0.025; Dξ=3/80, Dη=1/20, r=1/√3≈0.577.',
+ s:[],v:()=>[...marg(x=>on(x>0&&x<1,3*x*x),y=>on(y>0&&y<1,6*y*(1-y)),
+  ['f_ξ(x) = 3x² при 0 < x < 1; 0 иначе.','f_η(y) = 6y(1−y) при 0 < y < 1; 0 иначе.']),
+  covMap(T[4],.75,.5,T[4].f),
+  heat('Линия регрессии',T[4].f,{l:[{f:x=>2*x/3,c:'c'}],formula:'E(η | ξ=x) = 2x/3 при 0 < x < 1.'})]},
+ {id:'t5',n:'5. μ=0',X:[0,4],Y:[0,4],curve:1,
+ joint:'Совместной плотности нет: вся вероятность лежит на кривой y=(x−2)².',
+ product:'f_ξ(x)·f_η(y) = (¼)·1/(4√y) = 1/(16√y) при 0 < x,y < 4; 0 вне квадрата.',
+ cdf:'F(x,y) = ¼ max(0, min(x, 2+√y, 4) − max(0, 2−√y)) при y > 0; 0 иначе.',
+F:(x,y)=>y<=0?0:Math.max(0,Math.min(x,2+Math.sqrt(y),4)-Math.max(0,2-Math.sqrt(y)))/4,
+q:'ξ ~ U(0,4), η = (ξ−2)². Найти μ_ξη и D(ξ+η), сравнить с Dξ+Dη.',
+r:'μ=E(ξ−2)³=0 по симметрии. Dξ=4/3, Dη=64/45, D(ξ+η)=124/45≈2.756 = Dξ+Dη. При этом η полностью определяется ξ: некоррелированность не означает независимость. Совместной плотности нет: вся вероятность лежит на параболе.',
+s:[S('u','t (накопление μ по ξ<t)',0,4,2)],
+v:v=>{const g=x=>(x-2)**3/4,A=t=>((t-2)**4-16)/16,acc=A(v.u);return[
+  ...marg(x=>on(x>0&&x<4,.25),y=>y>.02&&y<4?.25/Math.sqrt(y):NaN,
+   ['f_ξ(x) = ¼ при 0 < x < 4; 0 иначе.','f_η(y) = 1/(4√y) при 0 < y < 4; 0 иначе. Участок y ≤ 0,02 не показан.'],[0,4],[0,4]),
+  line('Вклад в ковариацию',[0,4],[{f:g,fill:x=>x<v.u}],
+   {yr:[-2.2,2.2],vl:[v.u],formula:'g(x) = (x−2)³/4 при 0 ≤ x ≤ 4.'}),
+  line('Накопленная ковариация: в конце снова 0',[0,4],[{f:A}],
+   {yr:[-1.2,.4],xl:'t',pt:[[v.u,acc,f3(acc)]],formula:'A(t) = ((t−2)⁴−16)/16 при 0 ≤ t ≤ 4.'})]}},
+ {id:'t6',n:'6. Корреляция',X:[0,1],Y:[0,1],f:(x,y)=>on(sq(x,y),x+y),
+ joint:'f(x,y) = x+y при 0 < x,y < 1; 0 иначе.',
+ product:'f_ξ(x)·f_η(y) = (x+½)(y+½) при 0 < x,y < 1; 0 иначе.',
+ cdf:'F(x,y) = ab(a+b)/2, где a = min(1, max(0,x)), b = min(1, max(0,y)).',
+F:(x,y)=>{const a=cl(x,0,1),b=cl(y,0,1);return(a*a*b+a*b*b)/2},
+q:'f(x,y) = x+y на единичном квадрате. Найти r_ξη и показать зависимость.',
+r:'Eξ=Eη=7/12, Dξ=Dη=11/144, μ=−1/144, r=−1/11≈−0.091. Корреляция мала, но f(x,y)=x+y ≠ (x+½)(y+½), поэтому величины зависимы: условная плотность меняется вместе с x₀.',
+s:[S('u','x₀',0,1,.1)],
+ v:v=>{const m=t=>on(t>0&&t<1,t+.5);return[
+  ...marg(m,m,['f_ξ(x) = x+½ при 0 < x < 1; 0 иначе.','f_η(y) = y+½ при 0 < y < 1; 0 иначе.']),
+  heat('Произведение маргинальных плотностей',(x,y)=>m(x)*m(y),{product:true}),
+  heat('Разность плотностей',(x,y)=>on(sq(x,y),-(x-.5)*(y-.5)),{div:1,formula:'f − f_ξ·f_η = −(x−½)(y−½) при 0 < x,y < 1; 0 иначе.'}),
+ covMap(T[6],7/12,7/12,T[6].f),
+  line('Условная плотность η и маргинальная (пунктир)',[0,1],[{f:y=>(v.u+y)/(v.u+.5)},{f:m,c:'c',d:1}],
+   {xl:'y',yr:[0,2.2],formula:'f_η(y | ξ=x₀) = (x₀+y)/(x₀+½), f_η(y) = y+½ при 0 < y < 1; обе равны 0 вне [0,1].'})]}},
+ {id:'a',n:'А. Равномерная',X:[0,3],Y:[0,2],f:(x,y)=>on(x>=0&&x<=3&&y>=0&&x+2*y<=4,CA),
+ joint:'f(x,y) = 4/15 при 0 ≤ x ≤ 3, y ≥ 0 и x+2y ≤ 4; 0 иначе.',
+ product:'f_ξ(x)·f_η(y) = (8/225)(4−x)·min(3, 4−2y) при 0 ≤ x ≤ 3 и 0 ≤ y ≤ 2; 0 иначе.',
+ cdf:'F(x,y) = (4/15)[bk+2(a−k)−(a²−k²)/4], где a = min(3, max(0,x)), b = min(2, max(0,y)), k = min(a, 4−2b).',
+F:(x,y)=>{const a=cl(x,0,3),b=cl(y,0,2),k=cl(4-2*b,0,a);return CA*(b*k+(4*(a-k)-(a*a-k*k)/2)/2)},
+q:'f(x,y) = C при x+2y ≤ 4, 0 ≤ x ≤ 3, y ≥ 0. Найти C, f_ξ(x|η=y) и E(ξ|η=y).',
+r:'Площадь 15/4, C=4/15. При 0≤y≤0.5: ξ|y ~ U(0,3), E=1.5. При 0.5<y<2: ξ|y ~ U(0,4−2y), E=2−y.',
+s:[S('w','y₀',0,1.95,1)],
+v:v=>{const e=Math.min(3,4-2*v.w),E=y=>y>=0&&y<2?Math.min(3,4-2*y)/2:NaN;return[
+  heat('Сечение η=y₀ и его середина',T[7].f,{hl:[v.w],pt:[[e/2,v.w,'E='+f3(e/2)]],
+   formula:'При y=y₀ сечение занимает отрезок 0 ≤ x ≤ min(3, 4−2y₀).'}),
+  line('Условная плотность ξ',[0,3],[{f:x=>on(x>=0&&x<=e,1/e),fill:x=>x<=e}],
+   {vl:[e/2],formula:'f_ξ(x | η=y₀) = 1/d при 0 ≤ x ≤ d, где d = min(3, 4−2y₀); 0 вне отрезка.'}),
+  line('Линия регрессии',[0,2],[{f:E}],{xl:'y',yr:[0,2],pt:[[v.w,e/2,f3(e/2)]],
+   formula:'E(ξ | η=y) = min(3, 4−2y)/2 при 0 ≤ y < 2.'}),
+  ...marg(x=>on(x>=0&&x<=3,CA*(4-x)/2),y=>on(y>=0&&y<=2,CA*Math.min(3,4-2*y)),
+   ['f_ξ(x) = (2/15)(4−x) при 0 ≤ x ≤ 3; 0 иначе.','f_η(y) = (4/15)min(3, 4−2y) при 0 ≤ y ≤ 2; 0 иначе.'],[0,3],[0,2])]}},
+ {id:'b',n:'В. min(X,Y)',X:[0,1],Y:[0,1],f:(x,y)=>on(sq(x,y),1),F:(x,y)=>cl(x,0,1)*cl(y,0,1),
+ joint:'f(x,y) = f_X(x)·f_Y(y) = 1 при 0 < x,y < 1; 0 иначе.',
+ cdf:'F(x,y) = ab, где a = min(1, max(0,x)), b = min(1, max(0,y)).',
+q:'X, Y ~ U(0,1) независимы. Найти E[min(X,Y)].',
+r:'P(min>t)=(1−t)², поэтому E[min]=∫₀¹(1−t)²dt = 1/3. Плотность минимума: 2(1−t).',
+s:[S('s','t',0,1,.3)],
+ v:v=>[heat(`Квадрат min(X,Y)>t: P = ${f3((1-v.s)**2)}`,T[8].f,{hi:(x,y)=>x>v.s&&y>v.s,
+  formula:'Закрашено x > t и y > t; вероятность равна площади (1−t)² при 0 ≤ t ≤ 1.'}),
+  line('Плотность минимума; черта отмечает E = 1/3',[0,1],[{f:t=>2*(1-t),fill:t=>t<v.s}],
+   {xl:'t',vl:[1/3],formula:'f_min(t) = 2(1−t) при 0 < t < 1; 0 вне [0,1].'}),
+  line('Вероятность превышения; площадь под кривой = 1/3',[0,1],[{f:t=>(1-t)**2,fill:t=>true}],
+   {xl:'t',yr:[0,1.1],pt:[[v.s,(1-v.s)**2,f3((1-v.s)**2)]],formula:'P(min(X,Y) > t) = (1−t)² при 0 ≤ t ≤ 1; 1 при t < 0; 0 при t > 1.'})]}
+];
+
+/* интерфейс */
+const $=id=>document.getElementById(id),state={};let cur,busy;
+ function render(){busy=0;const t=cur,v=state[t.id],cs=getComputedStyle(document.documentElement),col={};
+  for(const k of['a','b','c','ink','mut'])col[k]=cs.getPropertyValue('--'+k).trim();
+  const details=t.v(v);
+  const formula=t.product&&!details.some(p=>p.product)?`${t.joint}\n${t.product}`:t.joint;
+  const top=[t.curve
+   ?line('Носитель распределения',t.X,[{f:x=>(x-2)**2},{f:x=>x<v.x&&(x-2)**2<v.y?(x-2)**2:NaN,c:'b'}],{formula,yr:t.Y,vl:[v.x],hl:[v.y]})
+   :heat('Совместная плотность',t.f,{formula,hi:(x,y)=>x<v.x&&y<v.y&&t.f(x,y)>0,vl:[v.x],hl:[v.y]}),
+  heat('Функция распределения F(x,y)',t.F,{formula:t.cdf,vl:[v.x],hl:[v.y],pt:[[v.x,v.y,'F='+f3(t.F(v.x,v.y))]]})];
+ $('p').textContent=`P(ξ<${v.x.toFixed(2)}, η<${v.y.toFixed(2)}) = ${t.F(v.x,v.y).toFixed(4)}`;
+ const h=document.createElement('h2');h.textContent='К вопросам задачи';
+  $('m').replaceChildren(...top.map(p=>draw(p,t,col)),h,...details.map(p=>draw(p,t,col)))}
+const ask=()=>{if(!busy){busy=1;requestAnimationFrame(render)}};
+function show(){cur=T.find(t=>'#'+t.id===location.hash)||T[0];
+ const t=cur,list=[S('x','x',t.X[0],t.X[1],(t.X[0]+t.X[1])*.6),S('y','y',t.Y[0],t.Y[1],(t.Y[0]+t.Y[1])*.5),...t.s];
+ const v=state[t.id]||(state[t.id]=Object.fromEntries(list.map(s=>[s.k,s.d])));
+ $('nav').replaceChildren(...T.map(q=>{const a=document.createElement('a');a.href='#'+q.id;a.textContent=q.n;if(q===t)a.className='on';return a}));
+ $('sl').replaceChildren(...list.map(s=>{const l=document.createElement('label'),i=document.createElement('input'),o=document.createElement('output');
+  i.type='range';i.min=s.a;i.max=s.b;i.step=.01;i.value=v[s.k];o.textContent=v[s.k].toFixed(2);
+  i.oninput=()=>{v[s.k]=+i.value;o.textContent=v[s.k].toFixed(2);ask()};l.append(s.n,i,o);return l}));
+ const p=document.createElement('span');p.id='p';$('sl').append(p);
+ $('txt').innerHTML='<div><p></p><p></p></div>';const P=$('txt').querySelectorAll('p');P[0].textContent=t.q;P[1].textContent='Ответ. '+t.r;
+ render();scrollTo(0,0)}
+addEventListener('hashchange',show);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',ask);
+new MutationObserver(ask).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+show();
+</script>
+</body>
+</html>

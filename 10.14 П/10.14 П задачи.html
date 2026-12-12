@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Совместные распределения: визуализация задач</title>
+<meta name="claude:search" content="Интерактивные визуализации задач по теории вероятностей на русском: совместные плотности и функции распределения, маргинальные плотности, независимость, суммы случайных величин. Вкладки по задачам, 3D-графики и слайдеры.">
+<link href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&family=PT+Serif:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
+<style>
+:root{--bg:#f7f9fb;--ink:#17263a;--card:#fff;--line:#d5dee8;--acc:#2456a6}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111a26;--ink:#e4ecf5;--card:#182435;--line:#2d3d54;--acc:#82b1ff;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#111a26;--ink:#e4ecf5;--card:#182435;--line:#2d3d54;--acc:#82b1ff;color-scheme:dark}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'PT Sans',sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav{display:flex;gap:4px;padding:8px 16px;overflow-x:auto}
+button{font:inherit;white-space:nowrap;background:none;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 12px;cursor:pointer}
+button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+main{max-width:1200px;margin:auto;padding:0 16px 32px}
+h1{font:700 24px 'PT Serif',serif}
+.sol{border-left:3px solid var(--acc);padding-left:12px}
+#sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:6px 20px;max-width:1200px;max-height:40dvh;margin:auto;padding:6px 16px;overflow-y:auto}
+#sl:empty{display:none}
+#sl input{display:block;width:100%;margin:0;accent-color:var(--acc)}
+@media(max-width:600px){#sl{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:6px 12px}}
+#out{font-size:18px;margin:10px 0;font-weight:700}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin-bottom:12px}
+.row>figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:8px;min-width:0}
+.row figcaption{padding:8px 12px 0;text-align:center;white-space:pre-line}
+.row .plot{height:380px}
+</style></head><body>
+<header><nav id="nav"></nav><div id="sl"></div></header>
+<main><h1 id="h"></h1><p id="q"></p><p class="sol" id="s"></p><div id="out"></div>
+<div class="row" id="top"></div><div class="row" id="bot"></div></main>
+<script>
+const $=i=>document.getElementById(i),PI=Math.PI,{sin,cos,exp,min,max,sqrt,abs}=Math;
+const cl=(v,a,b)=>min(max(v,a),b),lin=(a,b,n=55)=>Array.from({length:n},(_,i)=>a+(b-a)*i/(n-1));
+const inb=(v,a,b)=>v>=a&&v<=b,n4=v=>v.toFixed(4);
+function addResult(text){
+ const line=document.createElement('div');
+ line.textContent=text;
+ $('out').append(line);
+}
+ let k={},cur,pendingPlots=[];
+function draw(row,data,title,{formula,...extra}={}){
+ const id=row+(k[row]=(k[row]||0)+1);let d=$(id);
+ if(!d){
+  const card=document.createElement('figure');
+  if(formula){
+   const caption=document.createElement('figcaption');
+   caption.textContent=formula;card.append(caption);
+  }
+  d=document.createElement('div');d.id=id;d.className='plot';card.append(d);$(row).append(card);
+ }
+ const ink=getComputedStyle(document.body).color;
+ pendingPlots.push(()=>Plotly.react(d,data,{title:{text:title,font:{size:14}},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:ink},margin:{l:45,r:15,t:40,b:40},uirevision:cur.n,showlegend:data.some(t=>t.name),legend:{orientation:'h'},...extra},{responsive:true,displayModeBar:false}));
+}
+const s3=(x,y,z,c,m='lines',s=6)=>({type:'scatter3d',mode:m,x,y,z,line:{color:c,width:7},marker:{color:c,size:s},hoverinfo:'x+y+z'});
+function surf(row,f,D,p,title,formula){
+ const X=lin(D[0],D[1]),Y=lin(D[2],D[3]),a=p.x,b=p.y;
+ draw(row,[{type:'surface',x:X,y:Y,z:Y.map(y=>X.map(x=>f(x,y))),showscale:false,colorscale:'Viridis',opacity:.88},
+   s3(Y.map(_=>a),Y,Y.map(y=>f(a,y)),'#ff6b35'),s3(X,X.map(_=>b),X.map(x=>f(x,b)),'#e0328c'),s3([a],[b],[f(a,b)],'#d00','markers')].map(t=>({...t,showlegend:false})),title,{formula,margin:{l:0,r:0,t:35,b:0}});
+}
+function heat(f,D,title,R,{formula,shapes}={}){
+ const X=lin(D[0],D[1],120),Y=lin(D[2],D[3],120),t=[{type:'heatmap',x:X,y:Y,z:Y.map(y=>X.map(x=>f(x,y))),colorscale:'Viridis'}];
+ if(R)t.push({type:'heatmap',x:X,y:Y,z:Y.map(y=>X.map(x=>R(x,y)?1:null)),colorscale:[[0,'#ff6b35'],[1,'#ff6b35']],opacity:.55,showscale:false,hoverinfo:'skip'});
+ draw('bot',t,title,{formula,shapes});
+}
+const L=(X,f,name,dash)=>({x:X,y:X.map(f),name,mode:'lines',line:{dash,width:3}});
+const vline=v=>({shapes:[{type:'line',x0:v,x1:v,yref:'paper',y0:0,y1:1,line:{color:'#ff6b35',dash:'dot'}}]});
+function integ(f,D,R){const n=400,hx=(D[1]-D[0])/n,hy=(D[3]-D[2])/n;let s=0;
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){const x=D[0]+(i+.5)*hx,y=D[2]+(j+.5)*hy;if(R(x,y))s+=f(x,y)}return s*hx*hy}
+function marg(t,p){
+ const D=t.d;
+  draw('bot',[L(lin(D[0],D[1],300),t.fx,'f_X(x)')],'Маргинальная плотность X',{...vline(p.x),formula:t.marginals[0]});
+  draw('bot',[L(lin(D[2],D[3],300),t.fy,'f_Y(y)')],'Маргинальная плотность Y',{...vline(p.y),formula:t.marginals[1]});
+}
+function indep(t,p){marg(t,p);const g=(x,y)=>t.fx(x)*t.fy(y);
+ surf('bot',g,t.d,p,'Произведение маргинальных плотностей',t.product);
+  heat((x,y)=>abs(t.f(x,y)-g(x,y)),t.d,'Разность плотностей по модулю',null,{formula:t.difference});}
+const sq=(x,y)=>inb(x,0,1)&&inb(y,0,1);
+const XY=(a,b,x=.5,y=.5)=>[['x','x',a,b,x],['y','y',a,b,y]];
+const Phi=z=>{const t=1/(1+.2316419*abs(z)),q=exp(-z*z/2)*.3989423*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-q:q};
+const phi=(x,m,s)=>exp(-((x-m)**2)/2/s/s)/s/sqrt(2*PI);
+function rect(t,p){const a=min(p.a,p.b),b=max(p.a,p.b),c=min(p.c,p.d),d=max(p.c,p.d),F=t.F;
+  heat(t.f,t.d,'Прямоугольник на плотности',(x,y)=>inb(x,a,b)&&inb(y,c,d),{formula:t.joint});
+ addResult(`P(прямоугольник) = F(b,d) − F(a,d) − F(b,c) + F(a,c) = ${n4(F(b,d))} − ${n4(F(a,d))} − ${n4(F(b,c))} + ${n4(F(a,c))} = ${n4(F(b,d)-F(a,d)-F(b,c)+F(a,c))}`);}
+const RS=(lo,hi,a,b,c,d)=>[['a','a (левая)',lo,hi,a],['b','b (правая)',lo,hi,b],['c','c (нижняя)',lo,hi,c],['d','d (верхняя)',lo,hi,d]];
+
+const cache={};
+function cloud(row,key,g,gm,N,p,title,formula){
+ const pts=cache[key]||(cache[key]=Array.from({length:N},()=>[Math.random(),Math.random(),Math.random(),Math.random()]).filter(q=>q[3]*gm<g(q[0],q[1],q[2])));
+ const tr=(inside,c,name)=>{const a=pts.filter(q=>(q[0]<p.x&&q[1]<p.y&&q[2]<p.z)==inside);return{...s3(a.map(q=>q[0]),a.map(q=>q[1]),a.map(q=>q[2]),c,'markers',1.8),name}};
+ draw(row,[tr(true,'#ff6b35','в параллелепипеде'),tr(false,'#3b82c4','вне')],title,{formula,margin:{l:0,r:0,t:35,b:0}});
+}
+
+const T=[
+{n:'1',h:'Задача 1. Независимость, непрерывный случай',q:'f(x,y) = 6x²y на [0,1]², иначе 0. Найти маргинальные плотности, проверить независимость, найти P(X<½, Y<½).',
+ joint:'f(x,y) = 6x²y на [0,1]²; 0 вне квадрата.',
+ product:'f_X(x)·f_Y(y) = 3x²·2y = 6x²y на [0,1]²; 0 вне квадрата.',
+ cdf:'F(x,y) = a³b², где a = min(1, max(0,x)), b = min(1, max(0,y)).',
+ marginals:['f_X(x) = 3x² при 0 ≤ x ≤ 1; 0 иначе.','f_Y(y) = 2y при 0 ≤ y ≤ 1; 0 иначе.'],
+ difference:'|f(x,y) − f_X(x)·f_Y(y)| = 0 всюду.',
+ s:'f_X = ∫₀¹6x²y dy = 3x²; f_Y = ∫₀¹6x²y dx = 2y. f_X·f_Y = 6x²y = f, значит <b>X и Y независимы</b>. F = x³y², P(X &lt; ½, Y &lt; ½) = 1/8 · 1/4 = <b>1/32</b>.',
+d:[0,1,0,1],f:(x,y)=>sq(x,y)?6*x*x*y:0,F:(x,y)=>cl(x,0,1)**3*cl(y,0,1)**2,fx:x=>inb(x,0,1)?3*x*x:0,fy:y=>inb(y,0,1)?2*y:0,sl:XY(0,1),b:indep},
+{n:'2',h:'Задача 2. Свойства совместной F',q:'F(x,y) = (1−e⁻ˣ)(1−e⁻ʸ) при x,y ≥ 0, иначе 0. Найти F_X, F_Y, плотность, проверить независимость и свойства F.',
+ joint:'f(x,y) = exp(−x−y) при x,y ≥ 0; 0 иначе.',
+ product:'f_X(x)·f_Y(y) = e⁻ˣ·e⁻ʸ = exp(−x−y) при x,y ≥ 0; 0 иначе.',
+ cdf:'F(x,y) = (1−e⁻ˣ)(1−e⁻ʸ) при x,y ≥ 0; 0 иначе.',
+ marginals:['f_X(x) = e⁻ˣ при x ≥ 0; 0 иначе.','f_Y(y) = e⁻ʸ при y ≥ 0; 0 иначе.'],
+ difference:'|f(x,y) − f_X(x)·f_Y(y)| = 0 всюду.',
+s:'F_X(x) = lim<sub>y→∞</sub>F = 1−e⁻ˣ, аналогично F_Y(y) = 1−e⁻ʸ. f = ∂²F/∂x∂y = e^(−x−y). F = F_X·F_Y ⇒ <b>независимы</b>. F(x,0) = (1−e⁻ˣ)·0 = 0; F(+∞,+∞) = 1·1 = 1.',
+d:[-.5,6,-.5,6],f:(x,y)=>x>=0&&y>=0?exp(-x-y):0,F:(x,y)=>(1-exp(-max(x,0)))*(1-exp(-max(y,0))),fx:x=>x>=0?exp(-x):0,fy:y=>y>=0?exp(-y):0,sl:XY(0,12,1,2),
+b(t,p){const X=lin(0,12,200),E=v=>1-exp(-v);
+  draw('bot',[L(X,x=>t.F(x,p.y),'F(x, y)'),L(X,E,'F_X(x)','dash'),L(X,_=>0,'F(x, 0)')],'Предел y→∞: двигайте y',
+   {...vline(p.x),formula:'F(x,y) = (1−e⁻ˣ)(1−e⁻ʸ); F(x,0) = 0.\nПредел: F_X(x) = 1−e⁻ˣ при x ≥ 0; 0 иначе.'});
+  draw('bot',[L(X,y=>t.F(p.x,y),'F(x, y)'),L(X,E,'F_Y(y)','dash')],'Предел x→∞: двигайте x',
+   {...vline(p.y),formula:'F(x,y) = (1−e⁻ˣ)(1−e⁻ʸ).\nПредел: F_Y(y) = 1−e⁻ʸ при y ≥ 0; 0 иначе.'});indep(t,p)}},
+{n:'3',h:'Задача 3. Зависимые величины с одинаковыми маргиналами',q:'f(x,y) = C(x+y) на [0,1]². Найти C, маргинальные плотности, проверить независимость, найти P(X+Y<1).',
+ joint:'f(x,y) = x+y на [0,1]²; 0 вне квадрата.',
+ product:'f_X(x)·f_Y(y) = (x+½)(y+½) на [0,1]²; 0 вне квадрата.',
+ cdf:'F(x,y) = ab(a+b)/2, где a = min(1, max(0,x)), b = min(1, max(0,y)).',
+ marginals:['f_X(x) = x+½ при 0 ≤ x ≤ 1; 0 иначе.','f_Y(y) = y+½ при 0 ≤ y ≤ 1; 0 иначе.'],
+ difference:'|f − f_X·f_Y| = |(x−½)(y−½)| на [0,1]²; 0 вне квадрата.',
+ s:'∫∫(x+y) = 1 ⇒ <b>C = 1</b>. f_X = x+½, f_Y = y+½. (x+½)(y+½) ≠ x+y ⇒ <b>зависимы</b>. P(X+Y &lt; 1) = ∫₀¹ t·t dt = <b>1/3</b>.',
+ d:[0,1,0,1],f:(x,y)=>sq(x,y)?x+y:0,F:(x,y)=>{x=cl(x,0,1);y=cl(y,0,1);return x*y*(x+y)/2},fx:x=>inb(x,0,1)?x+.5:0,fy:y=>inb(y,0,1)?y+.5:0,sl:[...XY(0,1),['t','Порог t (X+Y < t)',0,2,1]],b:sum},
+{n:'4',h:'Задача 4. Треугольная область',q:'f = C на D = {0<x<y<1}, иначе 0. Найти C, маргинальные плотности, P(X+Y<1), проверить независимость.',
+ joint:'f(x,y) = 2 при 0 < x < y < 1; 0 иначе.',
+ product:'f_X(x)·f_Y(y) = 2(1−x)·2y = 4y(1−x) на [0,1]²; 0 вне квадрата.',
+ cdf:'F(x,y) = 2ab−a², где b = min(1, max(0,y)), a = min(b, max(0,x)).',
+ marginals:['f_X(x) = 2(1−x) при 0 ≤ x ≤ 1; 0 иначе.','f_Y(y) = 2y при 0 ≤ y ≤ 1; 0 иначе.'],
+ difference:'На [0,1]²: |2−4y(1−x)| при 0 < x < y < 1, иначе 4y(1−x). Вне квадрата: 0.',
+ s:'Площадь D = ½ ⇒ <b>C = 2</b>. f_X = 2(1−x), f_Y = 2y. f_X·f_Y ≠ f (произведение положительно и вне D) ⇒ <b>зависимы</b>. P(X+Y &lt; 1) = ∫₀^½ 2(1−2x) dx = <b>½</b>.',
+ d:[0,1,0,1],f:(x,y)=>sq(x,y)&&x<y?2:0,F:(x,y)=>{const b=cl(y,0,1),m=min(cl(x,0,1),b);return 2*m*b-m*m},fx:x=>inb(x,0,1)?2*(1-x):0,fy:y=>inb(y,0,1)?2*y:0,sl:[...XY(0,1),['t','Порог t (X+Y < t)',0,2,1]],b:sum},
+{n:'5а',h:'Задача 5а. Три величины',q:'f(x,y,z) = C(x+y+z) на [0,1]³. Найти C, f_X, проверить независимость. Плотность точек пропорциональна значению функции.',
+s:'∫(x+y+z) = 3/2 ⇒ <b>C = 2/3</b>. f_X = ⅔(x+1). f_X f_Y f_Z = 8/27·(x+1)(y+1)(z+1) ≠ f (в нуле 8/27 против 0) ⇒ <b>зависимы</b>. F = xyz(x+y+z)/3 на кубе.',
+sl:[...XY(0,1,.6,.6),['z','z',0,1,.6]],
+b(t,p){const f=(x,y,z)=>2/3*(x+y+z),g=(x,y,z)=>8/27*(x+1)*(y+1)*(z+1);
+ addResult(`P(X < x, Y < y, Z < z) = F(x,y,z) = ${n4(p.x*p.y*p.z*(p.x+p.y*p.z)/3)}; f(x,y,z) = ${n4(f(p.x,p.y,p.z))}; произведение маргиналов = ${n4(g(p.x,p.y,p.z))}`);
+  cloud('top','f',f,2,14000,p,'Совместная плотность','f(x,y,z) = ⅔(x+y+z) на [0,1]³; 0 вне куба.');
+   cloud('top','F',(x,y,z)=>x*y*z*(x+y+z)/3,1,70000,p,'Функция распределения F',
+    'F(x,y,z) = abc(a+b+c)/3, где a, b, c — x, y, z, ограниченные отрезком [0,1].');
+  draw('bot',[L(lin(0,1),x=>2/3*(x+1),'f_X = f_Y = f_Z')],'Маргинальные плотности',
+   {...vline(p.x),formula:'f_X(u) = f_Y(u) = f_Z(u) = ⅔(u+1) при 0 ≤ u ≤ 1; 0 иначе.'});
+  cloud('bot','g',g,64/27,14000,p,'Произведение маргинальных плотностей','f_X(x)·f_Y(y)·f_Z(z) = ⁸⁄₂₇(x+1)(y+1)(z+1) на [0,1]³; 0 вне куба.')}},
+{n:'5б',h:'Задача 5б. Попарная независимость ≠ независимость в совокупности',q:'X, Y — независимые Bernoulli(½), Z = X⊕Y. Показать, что X, Y, Z попарно независимы, но не в совокупности.',
+s:'Возможны 4 исхода по ¼: 000, 011, 101, 110. Для любой пары все 4 комбинации имеют вероятность ¼ = ½·½ ⇒ <b>попарно независимы</b>. Но P(X=1,Y=1,Z=1) = 0 ≠ ⅛ ⇒ <b>в совокупности зависимы</b>.',
+sl:[],b(){const V=[0,1,2,3,4,5,6,7].map(i=>[i>>2,i>>1&1,i&1]),pm=V.map(v=>(v[0]^v[1])==v[2]?.25:0),F=V.map(v=>V.reduce((s,w,i)=>s+(w.every((c,j)=>c<=v[j])?pm[i]:0),0));
+   for(const [a,n,formula] of [[pm,'Совместные вероятности','P(X=x, Y=y, Z=z) = ¼ для 000, 011, 101 и 110; 0 иначе.'],[F,'F(x,y,z) в вершинах','F(x,y,z) = ¼ × число исходов из {000, 011, 101, 110}, у которых координаты не превышают x, y, z соответственно.']])draw('top',[{...s3(V.map(v=>v[0]),V.map(v=>v[1]),V.map(v=>v[2]),a,'markers+text'),text:a.map(String),textposition:'top center',marker:{color:a,colorscale:'Viridis',size:a.map(q=>6+q*40)}}],n,{formula,margin:{l:0,r:0,t:35,b:0}});
+ const nm=V.map(v=>v.join(''));
+  draw('bot',[{type:'bar',x:nm,y:pm,name:'совместная'},{type:'bar',x:nm,y:pm.map(_=>.125),name:'произведение маргиналов'}],'Совокупность: не совпадают',{formula:'P(X=x)·P(Y=y)·P(Z=z) = ½·½·½ = ⅛ для любой тройки из {0,1}³.',xaxis:{type:'category'}});
+  draw('bot',[{type:'bar',x:['00','01','10','11'],y:[.25,.25,.25,.25],name:'P для (X,Y), (X,Z), (Y,Z)'},{x:['00','01','10','11'],y:[.25,.25,.25,.25],name:'¼ = ½·½',mode:'markers',marker:{size:14}}],'Пары: совпадают',
+   {formula:'Для любой пары (U,V) из X, Y, Z: P(U=u, V=v) = P(U=u)·P(V=v) = ¼ при u,v ∈ {0,1}.',xaxis:{type:'category'}})}},
+{n:'B',h:'Задача B. F(x,y) = sin x · sin y',q:'F = sin x sin y на [0,π/2]². 1) P для прямоугольника [π/6,π/2]×[π/4,π/3]. 2) Продолжить F на ℝ². 3) Найти плотность.',
+ joint:'f(x,y) = f_X(x)·f_Y(y) = cos x·cos y на [0,π/2]²; 0 вне квадрата.',
+ cdf:'F(x,y) = sin a·sin b, где a, b — x, y, ограниченные отрезком [0,π/2].',
+ marginals:['f_X(x) = cos x при 0 ≤ x ≤ π/2; 0 иначе.','f_Y(y) = cos y при 0 ≤ y ≤ π/2; 0 иначе.'],
+ s:'1) P = <b>(√3−√2)/4 ≈ 0.0795</b>.<br>2) F = 0, если x &lt; 0 или y &lt; 0; иначе F = sin(min(x,π/2))·sin(min(y,π/2)) (то есть sin x, sin y или 1 за границами квадрата).<br>3) <b>f = cos x · cos y</b> на квадрате, 0 вне.',
+d:[-.4,2.3,-.4,2.3],f:(x,y)=>inb(x,0,PI/2)&&inb(y,0,PI/2)?cos(x)*cos(y):0,F:(x,y)=>sin(cl(x,0,PI/2))*sin(cl(y,0,PI/2)),sl:[...XY(-.4,2.3,1,1),...RS(0,PI/2,PI/6,PI/2,PI/4,PI/3)],
+b(t,p){rect(t,p);t.fx=t.fy=x=>inb(x,0,PI/2)?cos(x):0;marg(t,p)}},
+{n:'C',h:'Задача C. «Купол» C·cos x·cos y',q:'f = C cos x cos y на [−π/2,π/2]², иначе 0. Найти C, P для [0,π/6]×[0,π/3], F и маргинальные плотности.',
+ joint:'f(x,y) = f_X(x)·f_Y(y) = ½ cos x·½ cos y = ¼ cos x·cos y на [−π/2,π/2]²; 0 вне квадрата.',
+ cdf:'F(x,y) = ¼(1+sin a)(1+sin b), где a, b — x, y, ограниченные отрезком [−π/2,π/2].',
+ marginals:['f_X(x) = ½ cos x при |x| ≤ π/2; 0 иначе.','f_Y(y) = ½ cos y при |y| ≤ π/2; 0 иначе.'],
+s:'∫cos = 2 по каждой оси ⇒ <b>C = ¼</b>. P = ¼·sin(π/6)·sin(π/3) = <b>√3/16 ≈ 0.1083</b>.<br>F = ¼(1+sin x′)(1+sin y′), где x′, y′ — аргументы, обрезанные до [−π/2,π/2].<br>f_X = ½cos x, f_Y = ½cos y на отрезке.',
+d:[-2,2,-2,2],f:(x,y)=>abs(x)<=PI/2&&abs(y)<=PI/2?cos(x)*cos(y)/4:0,F:(x,y)=>(1+sin(cl(x,-PI/2,PI/2)))*(1+sin(cl(y,-PI/2,PI/2)))/4,fx:x=>abs(x)<=PI/2?cos(x)/2:0,fy:y=>abs(y)<=PI/2?cos(y)/2:0,sl:[...XY(-2,2),...RS(-PI/2,PI/2,0,PI/6,0,PI/3)],
+b(t,p){rect(t,p);marg(t,p)}},
+{n:'6',h:'Задача 6. Линейная комбинация нормальных',q:'X ~ N(m₁,σ₁²), Y ~ N(m₂,σ₂²) независимы. Найти распределение aX+bY (a, b не равны нулю одновременно).',
+s:'Характеристическая функция: φ(t) = φ_X(at)·φ_Y(bt) = exp(it(am₁+bm₂) − t²(a²σ₁²+b²σ₂²)/2). Значит <b>aX+bY ~ N(am₁+bm₂, a²σ₁²+b²σ₂²)</b>.',
+ sl:[...XY(-10,10,1,1),['m','m₁',-3,3,0],['u','σ₁',.3,2,1],['w','m₂',-3,3,1],['v','σ₂',.3,2,1.5],['a','a',-2,2,1],['b','b',-2,2,1],['t','Порог t (aX+bY < t)',-10,10,2]],
+b(t,p){const {m,u,w,v,a,b}=p,M=a*m+b*w,S=sqrt((a*u)**2+(b*v)**2),D=[m-3.5*u,m+3.5*u,w-3.5*v,w+3.5*v],f=(x,y)=>phi(x,m,u)*phi(y,w,v),F=(x,y)=>Phi((x-m)/u)*Phi((y-w)/v);
+ addResult(`P(X < x, Y < y) = ${n4(F(p.x,p.y))}`);
+ addResult(S?`aX+bY ~ N(${M.toFixed(2)}, ${(S*S).toFixed(2)}); P(aX+bY < t) = Φ((t−μ)/σ) = ${n4(Phi((p.t-M)/S))}`:'a = b = 0: вырожденный случай');
+  const joint='f(x,y) = f_X(x)·f_Y(y) = exp(−(x−m₁)²/(2σ₁²) − (y−m₂)²/(2σ₂²)) / (2πσ₁σ₂), x,y ∈ ℝ.';
+  surf('top',f,D,p,'Совместная плотность',joint);
+  surf('top',F,D,p,'Функция распределения','F(x,y) = Φ((x−m₁)/σ₁)·Φ((y−m₂)/σ₂), где Φ — функция распределения N(0,1).');
+  heat(f,D,'Область aX+bY < t',(x,y)=>a*x+b*y<p.t,{formula:joint});
+ if(!S)return;const X=lin(M-10,M+10,500),q=[L(X,z=>phi(z,M,S),'aX+bY')];
+ if(a)q.push(L(X,z=>phi(z,a*m,abs(a)*u),'aX','dash'));if(b)q.push(L(X,z=>phi(z,b*w,abs(b)*v),'bY','dot'));
+  draw('bot',q,'Плотности',{...vline(p.t),formula:'n(z; μ, s) = exp(−(z−μ)²/(2s²))/(s√(2π)).\nСумма: n(z; am₁+bm₂, √(a²σ₁²+b²σ₂²)). Слагаемые: n(z; am₁, |a|σ₁) и n(z; bm₂, |b|σ₂) при ненулевых коэффициентах.'});
+  draw('bot',[L(X,z=>Phi((z-M)/S),'F суммы')],'Функция распределения суммы',
+   {...vline(p.t),formula:'F_{aX+bY}(z) = Φ((z−am₁−bm₂)/√(a²σ₁²+b²σ₂²)).'})}},
+{n:'E',h:'Задача E. Сумма равномерных',q:'ξ, η ~ U[0,1] независимы. Устойчиво ли равномерное распределение? Найти закон и плотность ζ = ξ+η геометрически.',
+ joint:'f(x,y) = f_ξ(x)·f_η(y) = 1 на [0,1]²; 0 вне квадрата.',
+ cdf:'F(x,y) = ab, где a = min(1, max(0,x)), b = min(1, max(0,y)).',
+s:'F_ζ(z) = площадь части квадрата под прямой x+y=z: 0 (z≤0); z²/2 (0..1); 1−(2−z)²/2 (1..2); 1 (z≥2).<br>f_ζ = z на [0,1], 2−z на [1,2] — треугольное распределение (Симпсона). <b>Равномерное не устойчиво.</b>',
+d:[-.3,1.3,-.3,1.3],f:(x,y)=>sq(x,y)?1:0,F:(x,y)=>cl(x,0,1)*cl(y,0,1),sl:[...XY(-.3,1.3),['t','z',-.2,2.2,.8]],
+b(t,p){const G=z=>z<=0?0:z<=1?z*z/2:z<2?1-(2-z)**2/2:1,g=z=>z>0&&z<2?1-abs(z-1):0,X=lin(-.3,2.3,300),z=p.t;
+ addResult(`F_ζ(z) = площадь = ${n4(G(z))}; f_ζ(z) = ${n4(g(z))}`);
+  heat(t.f,t.d,'Площадь под x+y=z',(x,y)=>sq(x,y)&&x+y<z,{formula:t.joint});
+  draw('bot',[L(X,g,'f_ζ'),L(X,v=>inb(v,0,1)?1:0,'f_ξ','dash')],'Плотность суммы',
+   {...vline(z),formula:'f_ζ(z) = z при 0 ≤ z ≤ 1; 2−z при 1 < z ≤ 2; 0 иначе.\nf_ξ(z) = 1 при 0 ≤ z ≤ 1; 0 иначе.'});
+  draw('bot',[L(X,G,'F_ζ')],'Функция распределения суммы',
+   {...vline(z),formula:'F_ζ(z) = 0 при z ≤ 0; z²/2 при 0 < z ≤ 1; 1−(2−z)²/2 при 1 < z < 2; 1 при z ≥ 2.'})}},
+{n:'7',h:'Задача 7. Сумма экспоненциальных',q:'ξ, η независимы, f(t) = λe^(−λt), t ≥ 0. Найти плотность ξ+η и сделать вывод об устойчивости.',
+s:'f_ζ(z) = ∫₀ᶻ λe^(−λt)·λe^(−λ(z−t)) dt = <b>λ²z·e^(−λz)</b>, z ≥ 0 — это Γ(2,λ). F_ζ = 1−e^(−λz)(1+λz). Сумма не экспоненциальна: <b>семейство не устойчиво</b> (а гамма-семейство с общим λ замкнуто по суммированию).',
+sl:[...XY(0,6,1,1),['l','λ',.3,3,1],['t','z',0,8,2]],
+b(t,p){const l=p.l,z=p.t,D=[0,6,0,6],e=v=>v>=0?l*exp(-l*v):0,f=(x,y)=>e(x)*e(y),F=(x,y)=>(1-exp(-l*max(x,0)))*(1-exp(-l*max(y,0))),g=v=>l*l*v*exp(-l*v),G=v=>1-exp(-l*v)*(1+l*v),X=lin(0,8,300);
+ addResult(`P(ξ < x, η < y) = ${n4(F(p.x,p.y))}`);
+ addResult(`P(ξ+η < z) = ${n4(G(z))}; f_ζ(z) = ${n4(g(z))}`);
+  const joint='f(x,y) = f_ξ(x)·f_η(y) = λ² exp(−λ(x+y)) при x,y ≥ 0; 0 иначе.';
+  surf('top',f,D,p,'Совместная плотность',joint);
+  surf('top',F,D,p,'Функция распределения','F(x,y) = (1−exp(−λx))(1−exp(−λy)) при x,y ≥ 0; 0 иначе.');
+  heat(f,[0,8,0,8],'Область ξ+η < z',(x,y)=>x+y<z,{formula:joint});
+  draw('bot',[L(X,g,'f_ζ (сумма)'),L(X,e,'f_ξ','dash')],'Плотности',
+   {...vline(z),formula:'f_ζ(z) = λ²z·exp(−λz); f_ξ(z) = λ·exp(−λz) при z ≥ 0. Обе равны 0 при z < 0.'});
+  draw('bot',[L(X,G,'F_ζ')],'Функция распределения суммы',
+   {...vline(z),formula:'F_ζ(z) = 1−exp(−λz)(1+λz) при z ≥ 0; 0 иначе.'})}}
+];
+function sum(t,p){const R=(x,y)=>x+y<p.t;
+ const threshold=p.t.toFixed(3);
+ addResult(`P(X+Y < ${threshold}) ≈ ${n4(integ(t.f,t.d,R))}`);
+ const x0=max(0,p.t-1),x1=min(1,p.t);
+  heat(t.f,t.d,`Область X+Y < ${threshold}`,(x,y)=>R(x,y)&&t.f(x,y)>0,{formula:t.joint,shapes:[{
+  type:'line',x0,y0:p.t-x0,x1,y1:p.t-x1,line:{color:'#ff6b35',width:2,dash:'dash'}
+  }]});indep(t,p);}
+
+let p={};
+ function render(){k={};pendingPlots=[];const t=cur;
+ $('out').replaceChildren();
+ if(t.f){
+  addResult(`P(X < x, Y < y) = F(x,y) = ${n4(t.F(p.x,p.y))}; f(x,y) = ${n4(t.f(p.x,p.y))}`);
+   surf('top',t.f,t.d,p,'Совместная плотность',t.joint);surf('top',t.F,t.d,p,'Функция распределения F(x,y)',t.cdf)}
+  t.b(t,p);
+  // Let Plotly measure the grid after all plot cards have been added.
+  pendingPlots.forEach(plot=>plot());
+  pendingPlots=[];}
+function open(i){cur=T[i];
+ document.querySelectorAll('.row>figure').forEach(card=>{Plotly.purge(card.querySelector('.plot'));card.remove()});
+ [...$('nav').children].forEach((b,j)=>b.setAttribute('aria-selected',i==j));
+ $('h').textContent=cur.h;$('q').textContent=cur.q;$('s').innerHTML='<b>Решение.</b> '+cur.s;$('sl').replaceChildren();p={};
+ for(const [key,name,a,b,v] of cur.sl){p[key]=v;const l=document.createElement('label');
+  const value=document.createElement('b'),r=document.createElement('input');
+  value.textContent=v.toFixed(3);
+  r.type='range';r.min=a;r.max=b;r.step='any';r.value=v;
+  r.oninput=()=>{p[key]=+r.value;value.textContent=p[key].toFixed(3);cancelAnimationFrame(open.r);open.r=requestAnimationFrame(render)};
+  l.append(`${name} = `,value,r);
+  $('sl').append(l)}
+ render();}
+T.forEach((t,i)=>{const b=document.createElement('button');b.textContent='Задача '+t.n;b.onclick=()=>{open(i);scrollTo(0,0)};$('nav').append(b)});
+matchMedia('(prefers-color-scheme: dark)').onchange=render;
+new MutationObserver(render).observe(document.documentElement,{attributeFilter:['data-theme']});
+open(0);
+</script></body></html>

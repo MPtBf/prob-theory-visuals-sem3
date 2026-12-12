@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Плотность и функция распределения</title>
+<style>
+  :root {
+    --bg: #eef1f7;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --blue: #2563eb;
+    --violet: #7c3aed;
+    --red: #e11d48;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; }
+
+  body {
+    font-family: var(--sans);
+    color: var(--ink);
+    min-height: 100vh;
+    background:
+      radial-gradient(1100px 520px at 12% -12%, #dbe6ff 0%, rgba(219, 230, 255, 0) 62%),
+      radial-gradient(900px 520px at 102% -4%, #f3e8ff 0%, rgba(243, 232, 255, 0) 58%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 42px 24px 56px;
+  }
+
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+
+  h1 {
+    margin: 8px 0 0;
+    font-size: clamp(28px, 4vw, 40px);
+    line-height: 1.08;
+    letter-spacing: -.03em;
+    font-weight: 800;
+  }
+
+  .lede {
+    margin: 12px 0 0;
+    max-width: 780px;
+    font-size: 16px;
+    line-height: 1.6;
+    color: #475569;
+  }
+
+  .tabs {
+    margin-top: 26px;
+    display: inline-flex;
+    gap: 4px;
+    padding: 5px;
+    background: rgba(255, 255, 255, .68);
+    border: 1px solid rgba(15, 23, 42, .07);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  }
+
+  .tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 10px 22px;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 650;
+    color: #64748b;
+    cursor: pointer;
+    transition: background .15s, color .15s, box-shadow .15s;
+  }
+
+  .tab:hover { color: var(--ink); background: rgba(255, 255, 255, .75); }
+
+  .tab.is-active {
+    background: var(--ink);
+    color: #fff;
+    box-shadow: 0 4px 12px -4px rgba(15, 23, 42, .5);
+  }
+
+  .tab:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .35);
+    outline-offset: 2px;
+  }
+
+  .formula {
+    margin-top: 16px;
+    display: grid;
+    gap: 7px;
+    padding: 14px 18px;
+    background: rgba(255, 255, 255, .72);
+    border: 1px solid rgba(15, 23, 42, .07);
+    border-radius: 16px;
+    font-family: "Cambria Math", "STIX Two Text", Cambria, Georgia, serif;
+    font-size: 15.5px;
+    color: #334155;
+  }
+
+  .formula-row {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    min-width: 0;
+  }
+
+  .formula-row > span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .formula sup, .formula sub { font-size: .7em; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .badge.f { background: #dbeafe; color: #1d4ed8; }
+  .badge.F { background: #ede9fe; color: #6d28d9; }
+
+  .plots {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-top: 18px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid rgba(15, 23, 42, .07);
+    border-radius: 20px;
+    padding: 16px 16px 13px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 18px 40px -30px rgba(15, 23, 42, .35);
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    flex: 0 0 auto;
+  }
+
+  .swatch.density { background: var(--blue); }
+  .swatch.cdf { background: var(--violet); }
+
+  .card-head h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+  }
+
+  .canvas-wrap {
+    position: relative;
+    height: 340px;
+    margin-top: 8px;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .card-note {
+    margin: 8px 2px 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .card-note::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: #cbd5e1;
+    flex: 0 0 auto;
+  }
+
+  .controls {
+    margin-top: 18px;
+    padding: 20px 22px;
+    background: var(--card);
+    border: 1px solid rgba(15, 23, 42, .07);
+    border-radius: 20px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 18px 40px -30px rgba(15, 23, 42, .35);
+  }
+
+  .slider-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .slider-head label {
+    font-size: 13px;
+    font-weight: 650;
+    color: #334155;
+  }
+
+  .slider-head label i {
+    font-family: "Cambria Math", Cambria, Georgia, serif;
+    font-size: 15px;
+  }
+
+  .x-output {
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+    font-weight: 700;
+    color: #be123c;
+    background: #fff1f2;
+    border: 1px solid #fecdd3;
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+
+  .slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 8px;
+    margin: 16px 0 2px;
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--red) 0%, var(--red) var(--p, 55%), #e2e8f0 var(--p, 55%), #e2e8f0 100%);
+    outline: none;
+    cursor: pointer;
+  }
+
+  .slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    border: 3px solid var(--red);
+    box-shadow: 0 2px 8px rgba(225, 29, 72, .35);
+    cursor: grab;
+    transition: transform .12s ease;
+  }
+
+  .slider::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.08); }
+
+  .slider::-moz-range-track {
+    height: 8px;
+    border-radius: 999px;
+    background: transparent;
+  }
+
+  .slider::-moz-range-progress {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--red);
+  }
+
+  .slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    border: 3px solid var(--red);
+    box-shadow: 0 2px 8px rgba(225, 29, 72, .35);
+    cursor: grab;
+  }
+
+  .slider:focus-visible {
+    outline: 3px solid rgba(225, 29, 72, .25);
+    outline-offset: 6px;
+  }
+
+  .readouts {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.55fr;
+    gap: 12px;
+    margin-top: 18px;
+  }
+
+  .readout {
+    display: flex;
+    flex-direction: column;
+    padding: 10px 14px 12px;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+
+  .readout .label {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: .01em;
+  }
+
+  .readout .value {
+    margin-top: auto;
+    padding-top: 2px;
+    font-size: 22px;
+    font-weight: 750;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .readout.f .value { color: #1d4ed8; }
+  .readout.F .value { color: #6d28d9; }
+
+  .readout.note {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #475569;
+    background: #fbfcfe;
+  }
+
+  .footnote {
+    margin-top: 22px;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #64748b;
+  }
+
+  @media (max-width: 900px) {
+    .app { padding: 30px 16px 44px; }
+    .plots { grid-template-columns: 1fr; }
+    .canvas-wrap { height: 300px; }
+    .readouts { grid-template-columns: 1fr 1fr; }
+    .readout.note { grid-column: 1 / -1; }
+  }
+
+  @media (max-width: 560px) {
+    .tabs { display: flex; width: 100%; }
+    .tab { flex: 1; padding: 10px 8px; font-size: 14px; }
+    .formula { font-size: 13.5px; padding: 12px 14px; }
+    .canvas-wrap { height: 260px; }
+    .controls { padding: 16px 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="eyebrow">Теория вероятностей · непрерывные случайные величины</div>
+    <h1>Плотность и функция распределения</h1>
+    <p class="lede">
+      Двигайте точку <i>x</i>: слева закрашивается площадь под плотностью левее <i>x</i>,
+      справа эта же площадь становится высотой графика <i>F</i>(<i>x</i>).
+    </p>
+  </header>
+
+  <nav class="tabs" aria-label="Семейство распределения">
+    <button class="tab is-active" type="button" data-dist="uniform" aria-pressed="true">Равномерное</button>
+    <button class="tab" type="button" data-dist="normal" aria-pressed="false">Нормальное</button>
+    <button class="tab" type="button" data-dist="cauchy" aria-pressed="false">Коши</button>
+  </nav>
+
+  <div class="formula" aria-live="polite">
+    <div class="formula-row"><span class="badge f">f</span><span id="formulaF"></span></div>
+    <div class="formula-row"><span class="badge F">F</span><span id="formulaCdf"></span></div>
+  </div>
+
+  <main class="plots">
+    <section class="card">
+      <div class="card-head"><span class="swatch density"></span><h2>Плотность f(x)</h2></div>
+      <div class="canvas-wrap"><canvas id="densityCanvas" role="img" aria-label="График плотности распределения"></canvas></div>
+      <p class="card-note">Закрашенная площадь равна F(x)</p>
+    </section>
+    <section class="card">
+      <div class="card-head"><span class="swatch cdf"></span><h2>Функция распределения F(x)</h2></div>
+      <div class="canvas-wrap"><canvas id="cdfCanvas" role="img" aria-label="График функции распределения"></canvas></div>
+      <p class="card-note">F(x) = P(ξ &lt; x) — высота графика в точке x</p>
+    </section>
+  </main>
+
+  <section class="controls">
+    <div class="slider-head">
+      <label for="xSlider">Переменная <i>x</i></label>
+      <output class="x-output" id="xOut" for="xSlider">x = 0,50</output>
+    </div>
+    <input class="slider" id="xSlider" type="range" min="-5" max="5" step="0.01" value="0.5" aria-label="Значение переменной x">
+    <div class="readouts">
+      <div class="readout f">
+        <div class="label">Плотность в точке x</div>
+        <div class="value" id="fOut">0,500</div>
+      </div>
+      <div class="readout F">
+        <div class="label">Функция распределения в точке x</div>
+        <div class="value" id="FOut">0,750</div>
+      </div>
+      <div class="readout note">
+        F(x) — это площадь под графиком плотности на промежутке (−∞, x).
+        Графики можно тянуть мышью.
+      </div>
+    </div>
+  </section>
+
+  <p class="footnote">
+    Площадь под всей кривой плотности равна 1 — условие нормировки.
+    Поэтому F(x) не убывает и меняется от 0 до 1.
+  </p>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Общие настройки графиков ---------- */
+
+  const XMIN = -5;
+  const XMAX = 5;
+  const YMAX = 0.55;
+  const MARGIN = { l: 48, r: 18, t: 20, b: 36 };
+  const X_TICKS = [-4, -2, 0, 2, 4];
+  const Y_TICKS_F = [0, 0.1, 0.2, 0.3, 0.4, 0.5];
+  const Y_TICKS_CDF = [0, 0.25, 0.5, 0.75, 1];
+  const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+
+  /* ---------- Математика ---------- */
+
+  // Функция ошибок (приближение Абрамовица–Стигана, погрешность ~1e-7).
+  function erf(x) {
+    const sign = x < 0 ? -1 : 1;
+    const a = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * a);
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a);
+    return sign * y;
+  }
+
+  const DISTS = {
+    uniform: {
+      key: 'uniform',
+      label: 'Равномерное',
+      formulaF: 'f(x) = 1/(b − a) при x ∈ [a, b],&nbsp; a = −1, b = 1',
+      formulaCdf: 'F(x) = 0 при x &lt; a;&nbsp; (x − a)/(b − a) при a ≤ x ≤ b;&nbsp; 1 при x &gt; b',
+      density(x) { return (x >= -1 && x <= 1) ? 0.5 : 0; },
+      cdf(x) {
+        if (x <= -1) return 0;
+        if (x >= 1) return 1;
+        return (x + 1) / 2;
+      }
+    },
+    normal: {
+      key: 'normal',
+      label: 'Нормальное',
+      formulaF: 'f(x) = 1/(σ√(2π)) · e<sup>−(x − m)²/(2σ²)</sup>,&nbsp; m = 0, σ = 1',
+      formulaCdf: 'F(x) = 1/2 + Φ((x − m)/σ)',
+      density(x) { return Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI); },
+      cdf(x) { return 0.5 * (1 + erf(x / Math.SQRT2)); }
+    },
+    cauchy: {
+      key: 'cauchy',
+      label: 'Коши',
+      formulaF: 'f(x) = γ / (π((x − x<sub>0</sub>)² + γ²)),&nbsp; x<sub>0</sub> = 0, γ = 1',
+      formulaCdf: 'F(x) = 1/2 + (1/π) · arctg((x − x<sub>0</sub>)/γ)',
+      density(x) { return 1 / (Math.PI * (1 + x * x)); },
+      cdf(x) { return 0.5 + Math.atan(x) / Math.PI; }
+    }
+  };
+
+  const state = { key: 'uniform', x: 0.5 };
+
+  /* ---------- Элементы страницы ---------- */
+
+  const densityCanvas = document.getElementById('densityCanvas');
+  const cdfCanvas = document.getElementById('cdfCanvas');
+  const slider = document.getElementById('xSlider');
+  const xOut = document.getElementById('xOut');
+  const fOut = document.getElementById('fOut');
+  const FOut = document.getElementById('FOut');
+  const formulaFEl = document.getElementById('formulaF');
+  const formulaCdfEl = document.getElementById('formulaCdf');
+  const tabs = Array.from(document.querySelectorAll('.tab'));
+
+  /* ---------- Форматирование чисел (русская запятая) ---------- */
+
+  function fmtFixed(value, digits) {
+    return value.toFixed(digits).replace('.', ',');
+  }
+
+  function fmtTick(value) {
+    let s = Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    return s.replace('-', '−').replace('.', ',');
+  }
+
+  /* ---------- Подготовка canvas с учётом Retina ---------- */
+
+  function fit(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, rect.width);
+    const h = Math.max(1, rect.height);
+    const W = Math.round(w * dpr);
+    const H = Math.round(h * dpr);
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  /* ---------- Сетка и оси ---------- */
+
+  function drawGrid(ctx, w, h, X, Y, yTicks) {
+    ctx.save();
+    ctx.font = `11px ${SANS}`;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.065)';
+    ctx.fillStyle = '#94a3b8';
+
+    for (const t of X_TICKS) {
+      const px = Math.round(X(t)) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(px, MARGIN.t);
+      ctx.lineTo(px, h - MARGIN.b);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(fmtTick(t), px, h - MARGIN.b + 9);
+    }
+
+    for (const t of yTicks) {
+      const py = Math.round(Y(t)) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(MARGIN.l, py);
+      ctx.lineTo(w - MARGIN.r, py);
+      ctx.stroke();
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fmtTick(t), MARGIN.l - 9, py);
+    }
+
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(MARGIN.l + 0.5, MARGIN.t);
+    ctx.lineTo(MARGIN.l + 0.5, h - MARGIN.b + 0.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(MARGIN.l, h - MARGIN.b + 0.5);
+    ctx.lineTo(w - MARGIN.r, h - MARGIN.b + 0.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ---------- Построение кривых ---------- */
+
+  function traceCurve(ctx, dist, X, Y) {
+    if (dist.key === 'uniform') {
+      // Ступенчатая плотность: рисуем разрывы точно, без сглаживания.
+      ctx.moveTo(X(XMIN), Y(0));
+      ctx.lineTo(X(-1), Y(0));
+      ctx.lineTo(X(-1), Y(0.5));
+      ctx.lineTo(X(1), Y(0.5));
+      ctx.lineTo(X(1), Y(0));
+      ctx.lineTo(X(XMAX), Y(0));
+      return;
+    }
+    const N = 700;
+    for (let i = 0; i <= N; i++) {
+      const x = XMIN + (XMAX - XMIN) * i / N;
+      const px = X(x);
+      const py = Y(dist.density(x));
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+  }
+
+  function traceArea(ctx, dist, X, Y, upto) {
+    // Область под плотностью от XMIN до точки x.
+    const N = 600;
+    ctx.moveTo(X(XMIN), Y(0));
+    for (let i = 0; i <= N; i++) {
+      const x = XMIN + (upto - XMIN) * i / N;
+      ctx.lineTo(X(x), Y(dist.density(x)));
+    }
+    ctx.lineTo(X(upto), Y(0));
+    ctx.closePath();
+  }
+
+  /* ---------- Точка и подпись со значением ---------- */
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawDot(ctx, px, py) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#e11d48';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawChip(ctx, text, px, py, w, h) {
+    ctx.save();
+    ctx.font = `600 12px ${SANS}`;
+    const padX = 9;
+    const chipH = 26;
+    const chipW = ctx.measureText(text).width + padX * 2;
+    let x = px + 14;
+    if (x + chipW > w - 6) x = px - 14 - chipW;
+    x = Math.max(6, x);
+    let y = py - chipH - 12;
+    if (y < 6) y = py + 12;
+    y = Math.min(y, h - chipH - 6);
+
+    roundRect(ctx, x, y, chipW, chipH, 9);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(225, 29, 72, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = '#be123c';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + padX, y + chipH / 2 + 0.5);
+    ctx.restore();
+  }
+
+  /* ---------- Левый график: плотность ---------- */
+
+  function drawDensity() {
+    const { ctx, w, h } = fit(densityCanvas);
+    const dist = DISTS[state.key];
+    const plotW = w - MARGIN.l - MARGIN.r;
+    const plotH = h - MARGIN.t - MARGIN.b;
+    const X = x => MARGIN.l + ((x - XMIN) / (XMAX - XMIN)) * plotW;
+    const Y = y => MARGIN.t + (1 - y / YMAX) * plotH;
+
+    ctx.clearRect(0, 0, w, h);
+    drawGrid(ctx, w, h, X, Y, Y_TICKS_F);
+
+    // Лёгкая заливка под всей кривой.
+    ctx.beginPath();
+    traceCurve(ctx, dist, X, Y);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, MARGIN.t, 0, h - MARGIN.b);
+    grad.addColorStop(0, 'rgba(37, 99, 235, 0.10)');
+    grad.addColorStop(1, 'rgba(37, 99, 235, 0.02)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Площадь левее x — она же F(x).
+    ctx.beginPath();
+    traceArea(ctx, dist, X, Y, state.x);
+    ctx.fillStyle = 'rgba(37, 99, 235, 0.22)';
+    ctx.fill();
+
+    // Сама кривая плотности.
+    ctx.beginPath();
+    traceCurve(ctx, dist, X, Y);
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    const px = X(state.x);
+    const f = dist.density(state.x);
+    const py = Y(f);
+
+    // Пунктир до оси значений.
+    ctx.save();
+    ctx.setLineDash([3, 4]);
+    ctx.strokeStyle = 'rgba(225, 29, 72, 0.30)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(MARGIN.l, py);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+    ctx.restore();
+
+    // Красная вертикальная линия в точке x.
+    ctx.beginPath();
+    ctx.moveTo(px, MARGIN.t);
+    ctx.lineTo(px, h - MARGIN.b);
+    ctx.strokeStyle = 'rgba(225, 29, 72, 0.88)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    drawDot(ctx, px, py);
+    drawChip(ctx, `f(x) = ${fmtFixed(f, 3)}`, px, py, w, h);
+
+    ctx.save();
+    ctx.font = `600 11px ${SANS}`;
+    ctx.fillStyle = '#2563eb';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('f(x)', MARGIN.l + 5, MARGIN.t - 5);
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('x', w - MARGIN.r, h - 8);
+    ctx.restore();
+  }
+
+  /* ---------- Правый график: функция распределения ---------- */
+
+  function drawCdf() {
+    const { ctx, w, h } = fit(cdfCanvas);
+    const dist = DISTS[state.key];
+    const plotW = w - MARGIN.l - MARGIN.r;
+    const plotH = h - MARGIN.t - MARGIN.b;
+    const X = x => MARGIN.l + ((x - XMIN) / (XMAX - XMIN)) * plotW;
+    const Y = y => MARGIN.t + (1 - y) * plotH;
+
+    ctx.clearRect(0, 0, w, h);
+    drawGrid(ctx, w, h, X, Y, Y_TICKS_CDF);
+
+    // Кривая F(x).
+    const N = 700;
+    ctx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const x = XMIN + (XMAX - XMIN) * i / N;
+      const px = X(x);
+      const py = Y(dist.cdf(x));
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = '#7c3aed';
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    const px = X(state.x);
+    const F = dist.cdf(state.x);
+    const py = Y(F);
+
+    // Пунктир до оси значений.
+    ctx.save();
+    ctx.setLineDash([3, 4]);
+    ctx.strokeStyle = 'rgba(225, 29, 72, 0.30)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(MARGIN.l, py);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+    ctx.restore();
+
+    // Красная вертикальная линия в точке x.
+    ctx.beginPath();
+    ctx.moveTo(px, MARGIN.t);
+    ctx.lineTo(px, h - MARGIN.b);
+    ctx.strokeStyle = 'rgba(225, 29, 72, 0.88)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    drawDot(ctx, px, py);
+    drawChip(ctx, `F(x) = ${fmtFixed(F, 3)}`, px, py, w, h);
+
+    ctx.save();
+    ctx.font = `600 11px ${SANS}`;
+    ctx.fillStyle = '#7c3aed';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('F(x)', MARGIN.l + 5, MARGIN.t - 5);
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('x', w - MARGIN.r, h - 8);
+    ctx.restore();
+  }
+
+  /* ---------- Обновление страницы ---------- */
+
+  function updateFormula() {
+    const dist = DISTS[state.key];
+    formulaFEl.innerHTML = dist.formulaF;
+    formulaCdfEl.innerHTML = dist.formulaCdf;
+  }
+
+  function render() {
+    const dist = DISTS[state.key];
+    const f = dist.density(state.x);
+    const F = dist.cdf(state.x);
+
+    slider.value = String(state.x);
+    xOut.textContent = `x = ${fmtFixed(state.x, 2)}`;
+    fOut.textContent = fmtFixed(f, 3);
+    FOut.textContent = fmtFixed(F, 3);
+
+    const pct = ((state.x - XMIN) / (XMAX - XMIN)) * 100;
+    slider.style.setProperty('--p', `${pct}%`);
+
+    drawDensity();
+    drawCdf();
+  }
+
+  let framePending = false;
+  function scheduleRender() {
+    if (framePending) return;
+    framePending = true;
+    requestAnimationFrame(() => {
+      framePending = false;
+      render();
+    });
+  }
+
+  /* ---------- Переключение распределений ---------- */
+
+  tabs.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.dist === state.key) return;
+      state.key = btn.dataset.dist;
+      tabs.forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      updateFormula();
+      render();
+    });
+  });
+
+  /* ---------- Ползунок ---------- */
+
+  slider.addEventListener('input', () => {
+    state.x = parseFloat(slider.value);
+    scheduleRender();
+  });
+
+  /* ---------- Перетаскивание точки прямо по графику ---------- */
+
+  function attachDrag(canvas) {
+    let dragging = false;
+
+    const setFromPointer = event => {
+      const rect = canvas.getBoundingClientRect();
+      const plotW = rect.width - MARGIN.l - MARGIN.r;
+      if (plotW <= 0) return;
+      const px = event.clientX - rect.left;
+      let x = XMIN + ((px - MARGIN.l) / plotW) * (XMAX - XMIN);
+      x = Math.max(XMIN, Math.min(XMAX, x));
+      state.x = Math.round(x * 100) / 100;
+      scheduleRender();
+    };
+
+    canvas.addEventListener('pointerdown', event => {
+      dragging = true;
+      canvas.setPointerCapture?.(event.pointerId);
+      canvas.style.cursor = 'grabbing';
+      setFromPointer(event);
+      event.preventDefault();
+    });
+
+    canvas.addEventListener('pointermove', event => {
+      if (dragging) setFromPointer(event);
+    });
+
+    const stop = () => {
+      dragging = false;
+      canvas.style.cursor = '';
+    };
+
+    canvas.addEventListener('pointerup', stop);
+    canvas.addEventListener('pointercancel', stop);
+    canvas.addEventListener('lostpointercapture', stop);
+  }
+
+  attachDrag(densityCanvas);
+  attachDrag(cdfCanvas);
+
+  /* ---------- Перерисовка при изменении размера ---------- */
+
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(() => scheduleRender());
+    observer.observe(densityCanvas.parentElement);
+    observer.observe(cdfCanvas.parentElement);
+  }
+  window.addEventListener('resize', scheduleRender);
+
+  /* ---------- Старт ---------- */
+
+  updateFormula();
+  render();
+})();
+</script>
+</body>
+</html>

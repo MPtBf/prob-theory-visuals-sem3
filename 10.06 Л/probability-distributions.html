@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10171a">
+  <title>Распределения вероятностей</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --paper: #10171a;
+      --card: #182327;
+      --ink: #e7efec;
+      --muted: #a0afb2;
+      --line: #304046;
+      --blue: #60c9c2;
+      --blue-soft: #213a3b;
+      --orange: #f2a16f;
+      --orange-soft: #432d23;
+      --yellow: #e8bf67;
+      --mean-color: #70baf0;
+      --mode-color: #d391db;
+      --shadow: 0 14px 38px rgba(0, 0, 0, .24);
+      font-family: "Segoe UI", "Trebuchet MS", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      background:
+        radial-gradient(ellipse at 8% 0%, rgba(232, 191, 103, .075), transparent 33rem),
+        var(--paper);
+      color: var(--ink);
+    }
+
+    button, input { font: inherit; }
+    button:focus-visible, input:focus-visible {
+      outline: 3px solid rgba(96, 201, 194, .4);
+      outline-offset: 3px;
+    }
+
+    .page { width: min(1200px, calc(100% - 48px)); margin: 0 auto; padding: 14px 0 32px; }
+    .page-title { margin: 0 0 10px; color: var(--ink); font: 500 23px Georgia, serif; letter-spacing: -.025em; }
+
+    .tabs { display: flex; gap: 8px; padding: 6px; width: fit-content; max-width: 100%; border: 1px solid #334249; border-radius: 15px; background: rgba(24, 35, 39, .92); }
+    .tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 38px;
+      padding: 0 17px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: #aebbbe;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 650;
+      transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+      white-space: nowrap;
+    }
+    .tab:hover { color: var(--ink); }
+    .tab[aria-selected="true"] { background: #28474a; color: #f3fbf8; box-shadow: 0 4px 12px rgba(0, 0, 0, .22); }
+    .tab-index { color: #829396; font: 11px "Courier New", monospace; }
+    .tab[aria-selected="true"] .tab-index { color: #b5e3d9; }
+
+    .scenario {
+      display: flex;
+      align-items: flex-start;
+      gap: 13px;
+      margin: 13px 0 12px;
+      padding: 10px 14px;
+      border-left: 3px solid var(--yellow);
+      border-radius: 0 11px 11px 0;
+      background: #172326;
+      color: #c0cdd0;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .scenario-mark { flex: none; color: var(--yellow); font: 17px Georgia, serif; }
+
+    .parameter-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; margin: -3px 0 8px; padding: 7px 12px; border: 1px solid #2e3e43; border-radius: 10px; background: #151f23; }
+    .parameter-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 8px; min-width: 0; }
+    .parameter-control label { overflow: hidden; color: var(--muted); font: 10px "Courier New", monospace; text-overflow: ellipsis; white-space: nowrap; }
+    .parameter-value { color: var(--ink); font: 600 11px "Courier New", monospace; white-space: nowrap; }
+    input[type="range"].parameter-slider { grid-column: 1 / -1; height: 4px; background: linear-gradient(90deg, var(--blue) var(--range-progress, 50%), #34454a var(--range-progress, 50%)); }
+    input[type="range"].parameter-slider::-webkit-slider-thumb { width: 13px; height: 13px; border-width: 2px; background: var(--blue); }
+    input[type="range"].parameter-slider::-moz-range-thumb { width: 9px; height: 9px; border-width: 2px; background: var(--blue); }
+
+    .theory-strip { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 8px; padding: 0 3px; }
+    .theory-title { color: var(--muted); font: 11px "Courier New", monospace; letter-spacing: .09em; text-transform: uppercase; }
+    .theory-equation { color: #c2cecf; font: 13px Georgia, serif; }
+    .theory-equation strong { color: var(--blue); font-weight: 600; }
+
+    .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .chart-card, .control-card, .stat-card { border: 1px solid #2d3b40; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); }
+    .chart-card { min-width: 0; padding: 14px 15px 11px; }
+    .chart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .chart-title { margin: 0; font: 600 18px Georgia, serif; letter-spacing: -.02em; }
+    .chart-subtitle { margin: 4px 0 0; color: var(--muted); font-size: 10px; }
+    .chart-tag { padding: 6px 8px; border-radius: 7px; color: var(--orange); background: var(--orange-soft); font: 10px "Courier New", monospace; white-space: nowrap; }
+    .chart-tag.cdf { color: var(--blue); background: var(--blue-soft); }
+    .chart-wrap { position: relative; margin-top: 4px; }
+    .chart { display: block; width: 100%; height: auto; overflow: visible; }
+    .chart text { font-family: "Segoe UI", sans-serif; }
+    .chart .grid { stroke: #2b383e; stroke-width: 1; }
+    .chart .axis { stroke: #64777c; stroke-width: 1.2; }
+    .chart .tick-label { fill: #9aacaf; font-size: 10px; }
+    .chart .axis-label { fill: #a5b4b5; font-size: 10px; font-style: italic; }
+    .chart .pdf-line { fill: none; stroke: var(--orange); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .chart .cdf-line { fill: none; stroke: var(--blue); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .chart .cursor { stroke: #d5e0de; stroke-width: 1.3; stroke-dasharray: 4 5; opacity: .72; }
+    .chart .cursor-tip { fill: #d5e0de; }
+    .chart .marker { stroke: var(--card); stroke-width: 2.5; }
+    .chart .marker-pdf { fill: var(--orange); }
+    .chart .marker-cdf { fill: var(--blue); }
+    .chart .stat-marker-mean { fill: var(--mean-color); }
+    .chart .stat-marker-mode { fill: var(--mode-color); }
+    .chart .mode-range { stroke: var(--mode-color); stroke-width: 4; stroke-linecap: round; opacity: .58; }
+    .chart .stat-point-label { font: 700 10px "Courier New", monospace; }
+    .chart .mean-point-label { fill: var(--mean-color); }
+    .chart .mode-point-label { fill: var(--mode-color); }
+    .chart .point-label { fill: var(--ink); font: 600 11px "Courier New", monospace; }
+    .chart-caption { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -1px 2px 0; color: var(--muted); font-size: 9px; }
+    .legend { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-swatch { width: 9px; height: 9px; border-radius: 3px; background: var(--orange); }
+    .legend-swatch.cdf { background: var(--blue); }
+    .legend-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mean-color); }
+    .legend-dot.mode { background: var(--mode-color); }
+
+    .control-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 230px); gap: 12px; margin-top: 10px; }
+    .control-card { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 14px; padding: 11px 14px; }
+    .control-title { margin: 0; color: var(--muted); font: 11px "Courier New", monospace; letter-spacing: .09em; text-transform: uppercase; }
+    .x-readout { color: var(--ink); font: 600 18px Georgia, serif; white-space: nowrap; }
+    .x-readout em { color: var(--orange); font-style: normal; }
+    .slider-wrap { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+    input[type="range"] { width: 100%; height: 6px; border-radius: 5px; appearance: none; background: linear-gradient(90deg, var(--orange) var(--range-progress, 50%), #34454a var(--range-progress, 50%)); cursor: pointer; }
+    input[type="range"]::-webkit-slider-thumb { width: 18px; height: 18px; border: 3px solid var(--card); border-radius: 50%; appearance: none; background: var(--orange); box-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+    input[type="range"]::-moz-range-thumb { width: 13px; height: 13px; border: 3px solid var(--card); border-radius: 50%; background: var(--orange); box-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+    .range-ends { display: flex; justify-content: space-between; grid-column: 1 / -1; margin-top: -2px; color: #99aaad; font: 10px "Courier New", monospace; }
+    .mass-card { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding: 11px 15px; border-radius: 16px; background: #142c30; color: #f2f8f5; box-shadow: 0 14px 30px rgba(0, 0, 0, .26); }
+    .mass-label { color: #b5cece; font: 10px "Courier New", monospace; letter-spacing: .09em; text-transform: uppercase; }
+    .mass-value { margin-top: 3px; color: #a6dfd2; font: 500 24px Georgia, serif; }
+    .mass-note { margin-top: 2px; color: #c1cecc; font-size: 10px; }
+
+    .stats { margin-top: 20px; }
+    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 9px; }
+    .section-head h2 { margin: 0; font: 500 24px Georgia, serif; letter-spacing: -.035em; }
+    .section-head p { margin: 0; color: var(--muted); font-size: 11px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .stat-card { min-height: 96px; padding: 13px 15px; box-shadow: none; }
+    .stat-label { color: var(--muted); font: 10px "Courier New", monospace; letter-spacing: .1em; text-transform: uppercase; }
+    .stat-label.mean-stat { color: var(--mean-color); }
+    .stat-label.mode-stat { color: var(--mode-color); }
+    .stat-value { display: block; margin-top: 9px; color: var(--ink); font: 500 24px Georgia, serif; letter-spacing: -.025em; }
+    .stat-value.mode-value { font-size: 19px; }
+    .stat-note { display: block; margin-top: 5px; color: #a0afb2; font-size: 10px; line-height: 1.4; }
+
+    .footnote { display: flex; justify-content: space-between; gap: 20px; margin-top: 16px; padding-top: 10px; border-top: 1px solid #2d3a40; color: #99a8aa; font-size: 10px; line-height: 1.5; }
+    .footnote strong { color: #c1cece; font-weight: 600; }
+
+    @media (max-width: 760px) {
+      .page { width: min(100% - 32px, 620px); padding-top: 16px; }
+      .charts { grid-template-columns: 1fr; }
+      .chart-card { padding: 13px 13px 10px; }
+      .control-row { grid-template-columns: 1fr; }
+      .mass-card { min-height: 100px; }
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+      .footnote { flex-direction: column; gap: 6px; }
+    }
+    @media (max-width: 450px) {
+      .page { width: calc(100% - 24px); }
+      .tabs { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 4px; }
+      .tab { justify-content: center; min-height: 41px; padding: 0 8px; font-size: 12px; }
+      .tab:last-child { grid-column: 1 / -1; }
+      .parameter-controls { gap: 5px 10px; padding: 7px 9px; }
+      .parameter-control label { font-size: 9px; }
+      .theory-strip { align-items: flex-start; flex-direction: column; gap: 5px; }
+      .chart-title { font-size: 17px; }
+      .chart-tag { padding: 5px 6px; font-size: 9px; }
+      .section-head { align-items: flex-start; flex-direction: column; gap: 4px; }
+      .stat-card { min-height: 92px; padding: 11px; }
+      .stat-value { font-size: 23px; }
+      .stat-value.mode-value { font-size: 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1 class="page-title">Распределения вероятностей</h1>
+    <nav class="tabs" role="tablist" aria-label="Выбор распределения">
+      <button class="tab" id="tab-uniform" type="button" role="tab" aria-selected="true" aria-controls="distribution-panel" data-dist="uniform"><span class="tab-index">01</span> Равномерное</button>
+      <button class="tab" id="tab-normal" type="button" role="tab" aria-selected="false" aria-controls="distribution-panel" data-dist="normal"><span class="tab-index">02</span> Нормальное</button>
+      <button class="tab" id="tab-curious" type="button" role="tab" aria-selected="false" aria-controls="distribution-panel" data-dist="curious"><span class="tab-index">03</span> Интересное</button>
+    </nav>
+
+    <section id="distribution-panel" role="tabpanel" aria-labelledby="tab-uniform">
+      <div class="scenario"><span class="scenario-mark" aria-hidden="true">✳</span><span id="scenario-text"></span></div>
+      <div class="parameter-controls" id="parameter-controls" aria-label="Параметры формы распределения"></div>
+      <div class="theory-strip">
+        <span class="theory-title">Как связаны графики</span>
+        <span class="theory-equation"><strong>F(x) = ∫<sub>−∞</sub><sup>x</sup> f(t) dt</strong> &nbsp;·&nbsp; где функция гладкая, <strong>f(x) = F′(x)</strong></span>
+      </div>
+
+      <div class="charts">
+        <article class="chart-card">
+          <div class="chart-head">
+            <div><h2 class="chart-title">Плотность вероятности</h2><p class="chart-subtitle">Высота кривой — плотность; закрашено всё накопленное до x</p></div>
+            <span class="chart-tag">ПЛОЩАДЬ = F(x)</span>
+          </div>
+          <div class="chart-wrap"><svg id="pdf-chart" class="chart" viewBox="0 0 640 270" role="img" aria-label="График плотности вероятности"></svg></div>
+          <div class="chart-caption"><span class="legend"><i class="legend-swatch"></i>f(x) <i class="legend-dot"></i>E(X) <i class="legend-dot mode"></i>мода</span><span>площадь слева от x</span></div>
+        </article>
+        <article class="chart-card">
+          <div class="chart-head">
+            <div><h2 class="chart-title">Функция распределения</h2><p class="chart-subtitle">Накопленная вероятность слева: F(x) = P(X ≤ x)</p></div>
+            <span class="chart-tag cdf">0 ≤ F(x) ≤ 1</span>
+          </div>
+          <div class="chart-wrap"><svg id="cdf-chart" class="chart" viewBox="0 0 640 270" role="img" aria-label="График функции распределения"></svg></div>
+          <div class="chart-caption"><span class="legend"><i class="legend-swatch cdf"></i>накопленная вероятность F(x)</span><span>значение в точке x</span></div>
+        </article>
+      </div>
+
+      <div class="control-row">
+        <section class="control-card" aria-label="Положение x">
+          <p class="control-title">Исследуем положение</p>
+          <div class="x-readout"><em>x</em> = <span id="x-value">0</span><span id="x-unit"></span></div>
+          <div class="slider-wrap">
+            <input id="x-slider" type="range" min="0" max="12" step="0.1" value="6" aria-label="Положение x на графиках">
+            <span class="mass-label">ПЕРЕТАЩИТЕ</span>
+            <div class="range-ends"><span id="x-min-label"></span><span id="x-max-label"></span></div>
+          </div>
+        </section>
+        <section class="mass-card" aria-live="polite">
+          <span class="mass-label">Вся масса левее x · F(x)</span>
+          <span class="mass-value" id="mass-value">0.5000</span>
+          <span class="mass-note" id="mass-percent">50.00% вероятности уже накоплено</span>
+        </section>
+      </div>
+
+    </section>
+
+    <section class="stats" aria-labelledby="stats-title">
+      <div class="section-head">
+        <h2 id="stats-title">Короткий портрет случайной величины</h2>
+        <p>Моменты и наиболее вероятное значение</p>
+      </div>
+      <div class="stat-grid">
+        <article class="stat-card"><span class="stat-label mean-stat">Мат. ожидание · E(X)</span><strong class="stat-value" id="mean-value"></strong><span class="stat-note" id="mean-note"></span></article>
+        <article class="stat-card"><span class="stat-label mode-stat">Мода</span><strong class="stat-value mode-value" id="mode-value"></strong><span class="stat-note" id="mode-note"></span></article>
+        <article class="stat-card"><span class="stat-label">Дисперсия · Var(X)</span><strong class="stat-value" id="variance-value"></strong><span class="stat-note">средний квадрат отклонения от E(X)</span></article>
+        <article class="stat-card"><span class="stat-label">Ст. отклонение · σ</span><strong class="stat-value" id="std-value"></strong><span class="stat-note">типичный масштаб разброса</span></article>
+      </div>
+    </section>
+
+    <footer class="footnote">
+      <span><strong>Важно:</strong> вероятность равна площади под графиком плотности, а не её высоте.</span>
+      <span>Все графики и вычисления работают локально, без подключения к сети.</span>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      const distributions = {
+        uniform: {
+          name: "Равномерное распределение",
+          sentence: () => {
+            const d = distributions.uniform;
+            return `Время ожидания автобуса равномерно распределено от ${fmt(d.a, 1)} до ${fmt(d.b, 1)} минут: внутри интервала все значения одинаково вероятны.`;
+          },
+          controls: [
+            { key: "a", label: "Нижняя граница a", min: 0, max: 8, step: 0.5, unit: " мин" },
+            { key: "b", label: "Верхняя граница b", min: 12, max: 24, step: 0.5, unit: " мин" }
+          ],
+          a: 0, b: 12,
+          min: -1, max: 13, sliderMin: 0, sliderMax: 12, start: 6, step: 0.1, unit: " мин",
+          mean: 6, mode: null, variance: 12, std: Math.sqrt(12),
+          meanNote: "среднее ожидание при интервале 12 минут",
+          modeNote: "нет единственного пика: все значения от 0 до 12 равновероятны",
+          pdf: x => {
+            const d = distributions.uniform;
+            return x >= d.a && x <= d.b ? 1 / (d.b - d.a) : 0;
+          },
+          cdf: x => {
+            const d = distributions.uniform;
+            return x <= d.a ? 0 : x >= d.b ? 1 : (x - d.a) / (d.b - d.a);
+          },
+          ticks: [0, 4, 8, 12, 16, 20, 24]
+        },
+        normal: {
+          name: "Нормальное распределение",
+          sentence: () => {
+            const d = distributions.normal;
+            return `Отклонение времени прибытия курьера имеет среднее m = ${fmt(d.m, 1)} мин и дисперсию σ² = ${fmt(d.sigma2, 2)} мин²; большие отклонения встречаются реже.`;
+          },
+          controls: [
+            { key: "m", label: "Среднее m", min: -8, max: 10, step: 0.5, unit: " мин" },
+            { key: "sigma2", label: "Дисперсия σ²", min: 2.25, max: 36, step: 0.25, unit: " мин²", digits: 2 }
+          ],
+          m: 2.5, sigma2: 12.25,
+          min: -11.5, max: 16.5, sliderMin: -11.5, sliderMax: 16.5, start: 2.5, step: 0.1, unit: " мин",
+          mean: 2.5, mode: 2.5, variance: 12.25, std: 3.5,
+          meanNote: "центр симметричной кривой: μ = 2,5 мин",
+          modeNote: "совпадает со средним: μ = 2,5 мин",
+          pdf: x => {
+            const d = distributions.normal;
+            const sigma = Math.sqrt(d.sigma2);
+            return Math.exp(-0.5 * ((x - d.m) / sigma) ** 2) / (sigma * Math.sqrt(2 * Math.PI));
+          },
+          cdf: x => {
+            const d = distributions.normal;
+            return 0.5 * (1 + erf((x - d.m) / Math.sqrt(2 * d.sigma2)));
+          },
+          ticks: [-30, -20, -10, 0, 10, 20, 30]
+        },
+        curious: {
+          name: "Кусочная смесь двух кривых",
+          sentence: () => {
+            const d = distributions.curious;
+            return `Первый пик ожидания такси расположен около ${fmt(d.c1, 1)} мин, отношение высот пиков h₁/h₂ = ${fmt(d.heightRatio, 2)}; кривые описывают быструю и долгую подачу.`;
+          },
+          controls: [
+            { key: "c1", label: "Положение первого пика", min: 1.5, max: 7.5, step: 0.1, unit: " мин" },
+            { key: "heightRatio", label: "Отношение высот h₁ / h₂", min: 0.5, max: 6, step: 0.01, digits: 2 }
+          ],
+          c1: 3, heightRatio: 26 / 7,
+          min: 0, max: 18, sliderMin: 0, sliderMax: 18, start: 5, step: 0.1, unit: " мин",
+          mean: 6.15, mode: 3, variance: 22.1175, std: Math.sqrt(22.1175),
+          meanNote: "65% быстрых подач и 35% долгих ожиданий",
+          modeNote: "пик быстрой подачи; плотность задана двумя кусками",
+          pdf: x => {
+            const d = distributions.curious;
+            const firstLength = 2 * d.c1;
+            const secondLength = 18 - firstLength;
+            const normalizer = (2 / 3) * (d.heightRatio * firstLength + secondLength);
+            if (x >= 0 && x <= firstLength) {
+              const t = x / firstLength;
+              return d.heightRatio * 4 * t * (1 - t) / normalizer;
+            }
+            if (x > firstLength && x <= 18) {
+              const t = (x - firstLength) / secondLength;
+              return 4 * t * (1 - t) / normalizer;
+            }
+            return 0;
+          },
+          cdf: x => {
+            const d = distributions.curious;
+            const firstLength = 2 * d.c1;
+            const secondLength = 18 - firstLength;
+            const normalizer = (2 / 3) * (d.heightRatio * firstLength + secondLength);
+            const shapeCdf = t => 2 * t * t - (4 / 3) * t * t * t;
+            if (x <= 0) return 0;
+            if (x < firstLength) {
+              const t = x / firstLength;
+              return d.heightRatio * firstLength * shapeCdf(t) / normalizer;
+            }
+            if (x < 18) {
+              const t = (x - firstLength) / secondLength;
+              const firstMass = d.heightRatio * firstLength * (2 / 3) / normalizer;
+              return firstMass + secondLength * shapeCdf(t) / normalizer;
+            }
+            return 1;
+          },
+          ticks: [0, 3, 6, 9, 12, 15, 18]
+        }
+      };
+
+      const slider = document.getElementById("x-slider");
+      const tabs = [...document.querySelectorAll(".tab")];
+      const pdfSvg = document.getElementById("pdf-chart");
+      const cdfSvg = document.getElementById("cdf-chart");
+      const plot = { left: 55, right: 618, top: 24, bottom: 225, width: 563, height: 201 };
+      const svgNS = "http://www.w3.org/2000/svg";
+      let currentKey = "uniform";
+
+      function erf(value) {
+        const sign = value < 0 ? -1 : 1;
+        const x = Math.abs(value);
+        const t = 1 / (1 + 0.3275911 * x);
+        const polynomial = (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+        return sign * (1 - polynomial * Math.exp(-x * x));
+      }
+
+      function fmt(value, digits = 2) {
+        if (!Number.isFinite(value)) return "—";
+        const safe = Math.abs(value) < 0.5 * 10 ** -digits ? 0 : value;
+        return new Intl.NumberFormat("ru-RU", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(safe);
+      }
+
+      function syncDistribution(key) {
+        const d = distributions[key];
+        // Keep each tab's x-axis fixed as its parameters change.
+        if (key === "uniform") {
+          const width = d.b - d.a;
+          d.mean = (d.a + d.b) / 2;
+          d.mode = null;
+          d.modeValue = "плато";
+          d.modeRange = [d.a, d.b];
+          d.modeLocations = [d.mean];
+          d.variance = width ** 2 / 12;
+          d.std = Math.sqrt(d.variance);
+          d.min = -1;
+          d.max = 24;
+          d.sliderMin = d.a;
+          d.sliderMax = d.b;
+          d.start = d.mean;
+          d.ticks = [0, 4, 8, 12, 16, 20, 24];
+          d.meanNote = `середина интервала [${fmt(d.a, 1)}; ${fmt(d.b, 1)}]`;
+          d.modeNote = `каждое значение от ${fmt(d.a, 1)} до ${fmt(d.b, 1)} является модой`;
+        } else if (key === "normal") {
+          d.mean = d.m;
+          d.mode = d.m;
+          d.modeValue = `${fmt(d.m, 2)} мин`;
+          d.modeLocations = [d.m];
+          d.modeRange = null;
+          d.variance = d.sigma2;
+          d.std = Math.sqrt(d.sigma2);
+          d.min = -32;
+          d.max = 34;
+          d.sliderMin = d.m - 4 * d.std;
+          d.sliderMax = d.m + 4 * d.std;
+          d.start = d.m;
+          d.ticks = [-30, -20, -10, 0, 10, 20, 30];
+          d.meanNote = `задаётся параметром m = ${fmt(d.m, 1)} мин`;
+          d.modeNote = "у нормальной кривой мода совпадает со средним";
+        } else {
+          const firstLength = 2 * d.c1;
+          const secondLength = 18 - firstLength;
+          const firstWeight = d.heightRatio * firstLength;
+          const totalWeight = firstWeight + secondLength;
+          const firstShare = firstWeight / totalWeight;
+          const secondShare = 1 - firstShare;
+          const firstMean = firstLength / 2;
+          const secondMean = firstLength + secondLength / 2;
+          d.mean = firstShare * firstMean + secondShare * secondMean;
+          d.variance = firstShare * (firstLength ** 2 / 20 + (firstMean - d.mean) ** 2)
+            + secondShare * (secondLength ** 2 / 20 + (secondMean - d.mean) ** 2);
+          d.std = Math.sqrt(d.variance);
+          d.modeRange = null;
+          if (Math.abs(d.heightRatio - 1) < 1e-8) {
+            d.mode = null;
+            d.modeValue = "оба пика";
+            d.modeLocations = [d.c1, d.c1 + 9];
+            d.modeNote = "оба пика имеют одинаковую высоту";
+          } else if (d.heightRatio > 1) {
+            d.mode = d.c1;
+            d.modeValue = `${fmt(d.mode, 2)} мин`;
+            d.modeLocations = [d.mode];
+            d.modeNote = "выше первый из двух пиков плотности";
+          } else {
+            d.mode = d.c1 + 9;
+            d.modeValue = `${fmt(d.mode, 2)} мин`;
+            d.modeLocations = [d.mode];
+            d.modeNote = "выше второй из двух пиков плотности";
+          }
+          d.meanNote = `сценарии ожидания: ${fmt(firstShare * 100, 1)}% быстрых и ${fmt(secondShare * 100, 1)}% долгих подач`;
+          d.ticks = [0, 3, 6, 9, 12, 15, 18];
+        }
+      }
+
+      function setXSliderBounds(dist, value) {
+        slider.min = dist.sliderMin;
+        slider.max = dist.sliderMax;
+        slider.step = dist.step;
+        slider.value = Math.max(dist.sliderMin, Math.min(dist.sliderMax, value));
+        slider.setAttribute("aria-valuetext", `${fmt(Number(slider.value), 1)} минут`);
+      }
+
+      function parameterValue(value, control) {
+        return `${fmt(value, control.digits ?? 1)}${control.unit ?? ""}`;
+      }
+
+      function renderParameterControls() {
+        const root = document.getElementById("parameter-controls");
+        const dist = distributions[currentKey];
+        root.replaceChildren();
+        dist.controls.forEach(control => {
+          const id = `parameter-${control.key}`;
+          const group = document.createElement("div");
+          group.className = "parameter-control";
+          const label = document.createElement("label");
+          label.htmlFor = id;
+          label.textContent = control.label;
+          const output = document.createElement("output");
+          output.className = "parameter-value";
+          output.value = parameterValue(dist[control.key], control);
+          output.textContent = output.value;
+          const input = document.createElement("input");
+          input.id = id;
+          input.className = "parameter-slider";
+          input.type = "range";
+          input.min = control.min;
+          input.max = control.max;
+          input.step = control.step;
+          input.value = dist[control.key];
+          input.setAttribute("aria-label", control.label);
+          input.style.setProperty("--range-progress", `${(dist[control.key] - control.min) / (control.max - control.min) * 100}%`);
+          input.addEventListener("input", () => {
+            const x = Number(slider.value);
+            dist[control.key] = Number(input.value);
+            output.value = parameterValue(dist[control.key], control);
+            output.textContent = output.value;
+            input.style.setProperty("--range-progress", `${(dist[control.key] - control.min) / (control.max - control.min) * 100}%`);
+            syncDistribution(currentKey);
+            setXSliderBounds(dist, x);
+            render();
+          });
+          group.append(label, output, input);
+          root.append(group);
+        });
+      }
+
+      function svgElement(name, attrs = {}, text) {
+        const node = document.createElementNS(svgNS, name);
+        Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      function xPos(x, dist) {
+        return plot.left + (x - dist.min) / (dist.max - dist.min) * plot.width;
+      }
+
+      function yPos(y, maxY) {
+        return plot.bottom - y / maxY * plot.height;
+      }
+
+      function chartBase(svg, dist, yMax, yTicks, axisLabel) {
+        svg.replaceChildren();
+        const defs = svgElement("defs");
+        const gradient = svgElement("linearGradient", { id: svg.id + "-fill", x1: "0", x2: "0", y1: "0", y2: "1" });
+        gradient.append(svgElement("stop", { offset: "0%", "stop-color": "#f2a16f", "stop-opacity": ".34" }));
+        gradient.append(svgElement("stop", { offset: "100%", "stop-color": "#9d4e32", "stop-opacity": ".06" }));
+        defs.append(gradient);
+        svg.append(defs);
+
+        const xTicks = dist.ticks;
+        yTicks.forEach(value => {
+          const y = yPos(value, yMax);
+          svg.append(svgElement("line", { x1: plot.left, x2: plot.right, y1: y, y2: y, class: "grid" }));
+          svg.append(svgElement("text", { x: plot.left - 9, y: y + 3.5, "text-anchor": "end", class: "tick-label" }, fmt(value, yMax <= 1 ? 3 : 2)));
+        });
+        xTicks.forEach(value => {
+          if (value < dist.min || value > dist.max) return;
+          const x = xPos(value, dist);
+          svg.append(svgElement("line", { x1: x, x2: x, y1: plot.top, y2: plot.bottom, class: "grid" }));
+          svg.append(svgElement("text", { x, y: plot.bottom + 18, "text-anchor": "middle", class: "tick-label" }, fmt(value, Number.isInteger(value) ? 0 : 1)));
+        });
+        svg.append(svgElement("line", { x1: plot.left, x2: plot.right, y1: plot.bottom, y2: plot.bottom, class: "axis" }));
+        svg.append(svgElement("line", { x1: plot.left, x2: plot.left, y1: plot.top, y2: plot.bottom, class: "axis" }));
+        svg.append(svgElement("text", { x: plot.right, y: 260, "text-anchor": "end", class: "axis-label" }, "x, минуты"));
+        svg.append(svgElement("text", { x: 14, y: plot.top + 4, class: "axis-label" }, axisLabel));
+      }
+
+      function curvePath(fn, dist, yMax, stopAt = dist.max, closeToBase = false) {
+        const end = Math.max(dist.min, Math.min(stopAt, dist.max));
+        const steps = 420;
+        const points = [];
+        for (let i = 0; i <= steps; i++) {
+          const x = dist.min + (end - dist.min) * i / steps;
+          points.push([xPos(x, dist), yPos(fn(x), yMax)]);
+        }
+        if (closeToBase) {
+          const first = points[0] || [xPos(dist.min, dist), plot.bottom];
+          const last = points[points.length - 1] || first;
+          return `M ${first[0]} ${plot.bottom} L ${points.map(p => `${p[0]} ${p[1]}`).join(" L ")} L ${last[0]} ${plot.bottom} Z`;
+        }
+        return points.map(([x, y], i) => `${i ? "L" : "M"} ${x} ${y}`).join(" ");
+      }
+
+      function drawChart(svg, dist, x, mode) {
+        const isPdf = mode === "pdf";
+        // Halve the density-axis range to make the curve twice as tall without changing f(x).
+        const yMax = isPdf ? 0.275 : 1;
+        const yTicks = isPdf ? [0, 0.05, 0.1, 0.15, 0.2, 0.25] : [0, 0.25, 0.5, 0.75, 1];
+        chartBase(svg, dist, yMax, yTicks, isPdf ? "f(x)" : "F(x)");
+
+        const fn = isPdf ? dist.pdf : dist.cdf;
+        if (isPdf) {
+          svg.append(svgElement("path", { d: curvePath(fn, dist, yMax, x, true), class: "pdf-area", fill: `url(#${svg.id}-fill)` }));
+        }
+        svg.append(svgElement("path", { d: curvePath(fn, dist, yMax), class: isPdf ? "pdf-line" : "cdf-line" }));
+        if (isPdf && dist.modeRange) {
+          const y = yPos(dist.pdf(dist.mean), yMax);
+          svg.append(svgElement("line", {
+            x1: xPos(dist.modeRange[0], dist), x2: xPos(dist.modeRange[1], dist), y1: y, y2: y,
+            class: "mode-range"
+          }));
+        }
+
+        const cx = xPos(x, dist);
+        const cy = yPos(fn(x), yMax);
+        svg.append(svgElement("line", { x1: cx, x2: cx, y1: plot.top, y2: plot.bottom, class: "cursor" }));
+        svg.append(svgElement("path", { d: `M ${cx - 6} ${plot.top - 8} L ${cx + 6} ${plot.top - 8} L ${cx} ${plot.top + 1} Z`, class: "cursor-tip" }));
+        svg.append(svgElement("circle", { cx, cy, r: 6, class: `marker ${isPdf ? "marker-pdf" : "marker-cdf"}` }));
+        const anchor = cx > plot.right - 75 ? "end" : cx < plot.left + 75 ? "start" : "middle";
+        const labelX = cx > plot.right - 75 ? cx - 9 : cx < plot.left + 75 ? cx + 9 : cx;
+        svg.append(svgElement("text", { x: labelX, y: Math.max(plot.top + 16, cy - 11), "text-anchor": anchor, class: "point-label" }, fmt(fn(x), 3)));
+
+        if (isPdf) {
+          const meanOverlapsMode = dist.modeLocations.some(modeX => Math.abs(modeX - dist.mean) < 1e-8);
+          dist.modeLocations.forEach((modeX, index) => {
+            const mx = xPos(modeX, dist);
+            const my = yPos(dist.pdf(modeX), yMax);
+            svg.append(svgElement("circle", { cx: mx, cy: my, r: 6.5, class: "marker stat-marker-mode" }));
+            const anchor = meanOverlapsMode ? "start" : mx > plot.right - 55 ? "end" : "start";
+            const lx = meanOverlapsMode ? mx + 9 : anchor === "end" ? mx - 8 : mx + 8;
+            svg.append(svgElement("text", {
+              x: lx, y: Math.max(plot.top + 13, my - (meanOverlapsMode ? 1 : 8)),
+              "text-anchor": anchor, class: "stat-point-label mode-point-label"
+            }, "Mo"));
+          });
+          const meanX = xPos(dist.mean, dist);
+          const meanY = yPos(dist.pdf(dist.mean), yMax);
+          svg.append(svgElement("circle", { cx: meanX, cy: meanY, r: 4.3, class: "marker stat-marker-mean" }));
+          const meanAnchor = meanOverlapsMode ? "end" : meanX > plot.right - 55 ? "end" : "start";
+          const meanLabelX = meanOverlapsMode ? meanX - 9 : meanAnchor === "end" ? meanX - 8 : meanX + 8;
+          svg.append(svgElement("text", {
+            x: meanLabelX, y: Math.max(plot.top + 13, meanY - (meanOverlapsMode ? 12 : 8)),
+            "text-anchor": meanAnchor, class: "stat-point-label mean-point-label"
+          }, "E"));
+        }
+        svg.setAttribute("aria-label", `${isPdf ? "Плотность" : "Функция распределения"} для ${dist.name}; x равно ${fmt(x)} минут, значение равно ${fmt(fn(x), 4)}`);
+      }
+
+      function render() {
+        syncDistribution(currentKey);
+        const dist = distributions[currentKey];
+        const x = Number(slider.value);
+        const fx = dist.cdf(x);
+        document.getElementById("scenario-text").textContent = dist.sentence();
+        document.getElementById("x-value").textContent = fmt(x, 1);
+        document.getElementById("x-unit").textContent = dist.unit;
+        document.getElementById("x-min-label").textContent = fmt(dist.sliderMin, Number.isInteger(dist.sliderMin) ? 0 : 1);
+        document.getElementById("x-max-label").textContent = fmt(dist.sliderMax, Number.isInteger(dist.sliderMax) ? 0 : 1);
+        const progress = (x - dist.sliderMin) / (dist.sliderMax - dist.sliderMin) * 100;
+        slider.style.setProperty("--range-progress", `${progress}%`);
+        document.getElementById("mass-value").textContent = fmt(fx, 4);
+        document.getElementById("mass-percent").textContent = `${fmt(fx * 100, 2)}% вероятности уже накоплено`;
+        document.getElementById("mean-value").textContent = `${fmt(dist.mean, 2)} мин`;
+        document.getElementById("mean-note").textContent = dist.meanNote;
+        document.getElementById("mode-value").textContent = dist.modeValue;
+        document.getElementById("mode-note").textContent = dist.modeNote;
+        document.getElementById("variance-value").textContent = `${fmt(dist.variance, 2)} мин²`;
+        document.getElementById("std-value").textContent = `${fmt(dist.std, 2)} мин`;
+        drawChart(pdfSvg, dist, x, "pdf");
+        drawChart(cdfSvg, dist, x, "cdf");
+      }
+
+      function selectDistribution(key) {
+        currentKey = key;
+        const dist = distributions[key];
+        syncDistribution(key);
+        tabs.forEach(tab => {
+          const selected = tab.dataset.dist === key;
+          tab.setAttribute("aria-selected", String(selected));
+          tab.tabIndex = selected ? 0 : -1;
+        });
+        document.getElementById("distribution-panel").setAttribute("aria-labelledby", `tab-${key}`);
+        renderParameterControls();
+        setXSliderBounds(dist, dist.start);
+        render();
+      }
+
+      tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => selectDistribution(tab.dataset.dist));
+        tab.addEventListener("keydown", event => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          const direction = event.key === "ArrowRight" ? 1 : -1;
+          const next = tabs[(index + direction + tabs.length) % tabs.length];
+          next.focus();
+          selectDistribution(next.dataset.dist);
+        });
+      });
+      slider.addEventListener("input", () => {
+        slider.setAttribute("aria-valuetext", `${fmt(Number(slider.value), 1)} минут`);
+        render();
+      });
+      selectDistribution("uniform");
+    })();
+  </script>
+</body>
+</html>
